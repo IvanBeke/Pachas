@@ -27,23 +27,23 @@
       "onFail": "download"
     }
   },
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.26.0+sha512.5b4e5e08e703dcbc8bfe091e747d1cf70b3449d96da39137b050cb4904f3eaa4ce3cf9e45fb09a3290a64f03d8e8b370f95b90ef9a937fd00fb39f83348345a9",
   "dependencies": {
     "@libsql/client": "^0.18.0",
-    "@nuxtjs/i18n": "^10.6.0",
+    "@nuxtjs/i18n": "^10.8.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "h3": "^1.15.11"
   },
   "devDependencies": {
-    "@nuxthub/core": "^0.10.8",
+    "@nuxthub/core": "^0.10.15",
     "drizzle-kit": "^0.31.11",
     "emojibase-data": "^18.0.0",
-    "nuxt": "^4.6.4",
+    "nuxt": "^4.7.1",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0",
-    "vue": "^3.5.45",
-    "vue-router": "^5.4.0",
-    "vue-tsc": "^3.3.14"
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47",
+    "vue-router": "^5.6.1",
+    "vue-tsc": "^3.4.0"
   }
 }

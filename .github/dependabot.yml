@@ -7,3 +7,10 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /src
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]

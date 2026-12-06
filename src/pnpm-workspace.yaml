@@ -3,3 +3,7 @@ minimumReleaseAgeStrict: true
 
 allowBuilds:
   esbuild: true
+
+overrides:
+  "tar@<8.0.2": "^8.0.2"
+  "minimatch@<11.0.8": "^11.0.8"
