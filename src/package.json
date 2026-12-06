@@ -33,14 +33,14 @@
     "@nuxtjs/i18n": "^10.8.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
-    "h3": "^1.15.11"
+    "h3": "^2.0.8"
   },
   "devDependencies": {
     "@nuxthub/core": "^0.10.15",
     "drizzle-kit": "^0.31.11",
     "emojibase-data": "^18.0.0",
     "nuxt": "^4.7.1",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "vue": "^3.5.47",
     "vue-router": "^5.6.1",
