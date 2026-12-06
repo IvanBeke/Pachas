@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
         ),
       ),
     )
-    .orderBy(users.name)
+    .orderBy(sql`lower(${users.name})`, users.username)
     .limit(8);
   return rows.map((row) => publicUser(row));
 });

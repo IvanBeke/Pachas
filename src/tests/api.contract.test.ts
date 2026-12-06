@@ -432,7 +432,7 @@ describe.skipIf(!reachable)("expense deletion authorisation", () => {
     );
     expect(asCreator.status).toBe(200);
     expect((asCreator.json as { members: { userId: string; role: string }[] }).members)
-      .toContainEqual({ userId: outsider.me.id, role: "member" });
+      .toContainEqual(expect.objectContaining({ userId: outsider.me.id, role: "member" }));
   });
 
   it("lets a member leave but prevents removing other members or the creator", async () => {
@@ -827,10 +827,26 @@ describe.skipIf(!reachable)("group role authorisation", () => {
       createdBy: string;
       members: { userId: string; role: string }[];
     };
-    expect(group.members).toContainEqual({ userId: creatorId, role: "creator" });
-    expect(group.members).toContainEqual({ userId: memberId, role: "member" });
-    expect(group.members).toContainEqual({ userId: adminId, role: "admin" });
+    expect(group.members).toContainEqual(expect.objectContaining({ userId: creatorId, role: "creator" }));
+    expect(group.members).toContainEqual(expect.objectContaining({ userId: memberId, role: "member" }));
+    expect(group.members).toContainEqual(expect.objectContaining({ userId: adminId, role: "admin" }));
     expect(group.createdBy).toBe(creatorId);
+  });
+
+  it("returns members with their profile, sorted by display name", async () => {
+    const result = await api(creatorCookie, "GET", `/api/groups/${gid}`);
+    const group = result.json as {
+      memberIds: string[];
+      members: { userId: string; name: string; username: string; color: string }[];
+    };
+    group.members.forEach((m) => {
+      expect(typeof m.name).toBe("string");
+      expect(typeof m.username).toBe("string");
+      expect(m.color).toMatch(/^hsl\(/);
+    });
+    const names = group.members.map((m) => m.name.toLowerCase());
+    expect(names).toEqual([...names].sort());
+    expect(group.memberIds).toEqual(group.members.map((m) => m.userId));
   });
 
   it("lets group admins add members, always with the member role", async () => {
@@ -849,7 +865,7 @@ describe.skipIf(!reachable)("group role authorisation", () => {
     );
     expect(added.status).toBe(200);
     expect((added.json as { members: { userId: string; role: string }[] }).members)
-      .toContainEqual({ userId: outsiderId, role: "member" });
+      .toContainEqual(expect.objectContaining({ userId: outsiderId, role: "member" }));
   });
 
   it("requires group membership before group-level actions", async () => {
@@ -877,7 +893,7 @@ describe.skipIf(!reachable)("group role authorisation", () => {
     );
     expect(promote.status).toBe(200);
     expect((promote.json as { members: { userId: string; role: string }[] }).members)
-      .toContainEqual({ userId: candidateId, role: "admin" });
+      .toContainEqual(expect.objectContaining({ userId: candidateId, role: "admin" }));
 
     const transfer = await api(
       adminCookie,
@@ -1278,8 +1294,8 @@ describe.skipIf(!reachable)("group role authorisation", () => {
       members: { userId: string; role: string }[];
     };
     expect(transferredGroup.createdBy).toBe(creatorId);
-    expect(transferredGroup.members).toContainEqual({ userId: candidateId, role: "creator" });
-    expect(transferredGroup.members).toContainEqual({ userId: creatorId, role: "admin" });
+    expect(transferredGroup.members).toContainEqual(expect.objectContaining({ userId: candidateId, role: "creator" }));
+    expect(transferredGroup.members).toContainEqual(expect.objectContaining({ userId: creatorId, role: "admin" }));
 
     expect((await api(creatorCookie, "DELETE", `/api/groups/${gid}`)).status).toBe(403);
     expect((await api(adminCookie, "DELETE", `/api/groups/${gid}`)).status).toBe(403);
@@ -1354,8 +1370,11 @@ describe.skipIf(!reachable)("session lifecycle", () => {
 
   it("does not leak the site role of other users", async () => {
     const a = await register(`__to${RUN}rolevis`, "role-pass-123");
-    const res = await api(a.cookie, "GET", `/api/users?ids=${a.me.id}`);
-    expect((res.json as unknown as Record<string, unknown>[])[0]).not.toHaveProperty("role");
+    const b = await register(`__to${RUN}rolevis2`, "role-pass-456");
+    const res = await api(a.cookie, "GET", `/api/users/search?q=__to${RUN}rolevis2`);
+    const found = res.json as unknown as Record<string, unknown>[];
+    expect(found.map((u) => u.id)).toContain(b.me.id);
+    found.forEach((u) => expect(u).not.toHaveProperty("role"));
   });
 });
 

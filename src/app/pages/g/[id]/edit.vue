@@ -12,7 +12,7 @@ const { t } = useI18n();
 const route = useRoute();
 const gid = String(route.params.id);
 const { user, fetchMe } = useAuth();
-const { nameOf, ensure } = useProfiles();
+const { nameOf, seed } = useProfiles();
 
 const group = ref<Group | null>(null);
 usePageTitle(() => [t("groupEdit.title"), group.value?.name]);
@@ -88,7 +88,7 @@ async function load() {
     const loaded = await $fetch<Group & { hasExpenses: boolean }>(`/api/groups/${gid}`);
     group.value = loaded;
     hasExpenses.value = loaded.hasExpenses;
-    await ensure(loaded.memberIds || []);
+    seed(loaded);
     if (!seeded.value) {
       name.value = group.value.name;
       emoji.value = group.value.emoji || "🧾";

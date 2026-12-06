@@ -145,6 +145,9 @@ export interface Profile {
   role?: "admin" | "user";
 }
 
+/** What other users' profiles carry: enough to show a name and an avatar. */
+export type MemberProfile = Pick<Profile, "name" | "username" | "color">;
+
 export interface Category {
   id: number;
   title: string;
@@ -166,7 +169,10 @@ export interface Group {
   baseCurrency: string;
   simplifyTransfers: boolean;
   memberIds: string[];
-  members: { userId: string; role: import("../../shared/group-roles").GroupRole }[];
+  members: (MemberProfile & {
+    userId: string;
+    role: import("../../shared/group-roles").GroupRole;
+  })[];
   createdBy: string;
   createdAt: number;
   /** Increments on every change to the group's data. */

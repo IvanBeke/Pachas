@@ -20,7 +20,7 @@ const { t } = useI18n();
 const route = useRoute();
 const gid = String(route.params.id);
 const { user, fetchMe } = useAuth();
-const { profiles, nameOf, ensure } = useProfiles();
+const { profiles, nameOf } = useProfiles();
 const { group, expenses, settlements, balances, transfers, loading, reload } =
   useGroupDetail(gid);
 const { load: loadCategories } = useCategories();
@@ -155,7 +155,7 @@ onMounted(async () => {
     await navigateTo("/login");
     return;
   }
-  await Promise.all([ensure([me.id]), loadCategories()]);
+  await loadCategories();
   if (tab.value === "recurring") void loadRecurring();
 });
 </script>

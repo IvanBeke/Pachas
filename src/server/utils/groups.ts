@@ -18,8 +18,10 @@ import { maxPaymentCents, owesMoney } from "../../shared/payment-rules";
 import { canGroupAction, type GroupPermissionAction } from "./group-permissions";
 import {
   lockGroupWithMembers,
+  selectGroupMembers,
   writeTransaction,
   type DbTransaction,
+  type GroupMember,
 } from "./sqlite-writes";
 import {
   allocateAnyPayment,
@@ -39,11 +41,6 @@ import {
  * API, as before: reads go through `String`, writes through `Number`. The ids
  * were validated against `categories` by `readCategory` beforehand.
  */
-
-export interface GroupMember {
-  userId: string;
-  role: GroupRole;
-}
 
 export interface PublicGroup {
   id: string;
@@ -265,23 +262,7 @@ async function authorizeWrite(
   return { row, group };
 }
 
-async function membersByGroup(
-  gids: string[],
-): Promise<Record<string, GroupMember[]>> {
-  if (!gids.length) return {};
-  const rows = await db
-    .select()
-    .from(groupMembers)
-    .where(inArray(groupMembers.groupId, gids));
-  const map: Record<string, GroupMember[]> = {};
-  gids.forEach((id) => {
-    map[id] = [];
-  });
-  rows.forEach((r) => {
-    (map[r.groupId] ||= []).push({ userId: r.userId, role: r.role });
-  });
-  return map;
-}
+const membersByGroup = (gids: string[]) => selectGroupMembers(db, gids);
 
 export async function getGroupsForUser(uid: string): Promise<PublicGroup[]> {
   const rows = await db
@@ -327,25 +308,6 @@ export async function getUsersByIds(ids: string[]) {
   if (!ids.length) return [];
   const rows = await db.select().from(users).where(inArray(users.id, ids));
   return rows.map((row: DbUser) => publicUser(row));
-}
-
-/**
- * Profiles of the requested users that share at least one group with
- * `viewerId` (plus the viewer). Anyone else is indistinguishable from an
- * unknown id, so the endpoint can't be used to enumerate accounts.
- */
-export async function getVisibleUsersByIds(viewerId: string, ids: string[]) {
-  if (!ids.length) return [];
-  const myGroups = db
-    .select({ groupId: groupMembers.groupId })
-    .from(groupMembers)
-    .where(eq(groupMembers.userId, viewerId));
-  const visible = await db
-    .selectDistinct({ userId: groupMembers.userId })
-    .from(groupMembers)
-    .where(and(inArray(groupMembers.groupId, myGroups), inArray(groupMembers.userId, ids)));
-  const allowed = new Set([viewerId, ...visible.map((v) => v.userId)]);
-  return getUsersByIds(ids.filter((id) => allowed.has(id)));
 }
 
 export async function createGroup(

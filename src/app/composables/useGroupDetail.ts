@@ -35,7 +35,7 @@ interface Summary {
  * figures decide what the server will accept when a settlement is recorded.
  */
 export function useGroupDetail(gid: string) {
-  const { ensure } = useProfiles();
+  const { seed } = useProfiles();
   const group = ref<Group | null>(null);
   const expenses = ref<Expense[]>([]);
   const settlements = ref<Settlement[]>([]);
@@ -69,7 +69,7 @@ export function useGroupDetail(gid: string) {
     settlements.value = data.settlements;
     balances.value = data.plan.balances;
     transfers.value = data.plan.transfers;
-    await ensure(data.group.memberIds || []);
+    seed(data.group);
     return true;
   }
 

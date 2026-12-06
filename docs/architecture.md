@@ -147,8 +147,9 @@ All routes are under `/api`. Everything except `health`, `config`, `login`,
 - Session: `POST /login`, `POST /logout`, `POST /register`, `GET /me`,
   `PATCH /me` (name, language, theme, password).
 - Public: `GET /health`, `GET /config` (whether registration is open).
-- Users: `GET /users/search?q=` (3+ characters), `GET /users?ids=` (only users
-  who share a group with you; at most 100 ids).
+- Users: `GET /users/search?q=` (3+ characters). Group responses carry each
+  member's name, username and color, sorted by name, so the client needs no
+  separate profile lookup.
 - Categories: `GET /categories`; site admin: `POST /categories`,
   `PATCH /categories/:id`, `DELETE /categories/:id` (moves expenses and
   recurring templates to another category).
