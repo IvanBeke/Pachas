@@ -10,16 +10,7 @@ const { user, pending: authPending, fetchMe } = useAuth();
 const { groups, pending: groupsPending, refresh } = useGroups();
 const { profiles } = useProfiles();
 const showNewGroup = ref(false);
-const toast = ref<string | null>(null);
-let toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-function showToast(msg: string) {
-  toast.value = msg;
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.value = null;
-  }, 2400);
-}
+const { toast, showToast } = useToast();
 
 function avatarBg(id: string): string {
   return profiles.value[id]?.color || "#8B978F";

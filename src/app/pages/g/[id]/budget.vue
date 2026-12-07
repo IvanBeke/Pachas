@@ -31,16 +31,7 @@ const group = ref<Group | null>(null);
 const editingExpense = ref<Expense | null>(null);
 const ready = ref(false);
 const failed = ref(false);
-const toast = ref<string | null>(null);
-let toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-function showToast(message: string) {
-  toast.value = message;
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.value = null;
-  }, 2400);
-}
+const { toast, showToast } = useToast();
 
 // The current month is the default tab, so it is left out of the URL.
 const current = monthKeyOf(new Date());

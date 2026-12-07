@@ -15,16 +15,7 @@ const tabLabels = computed(() => ({
 }));
 usePageTitle(() => [isDefault.value ? undefined : tabLabels.value[tab.value], t("common.admin")]);
 const ready = ref(false);
-const toast = ref<string | null>(null);
-let toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-function showToast(msg: string) {
-  toast.value = msg;
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.value = null;
-  }, 2400);
-}
+const { toast, showToast } = useToast();
 
 onMounted(async () => {
   const me = await fetchMe();

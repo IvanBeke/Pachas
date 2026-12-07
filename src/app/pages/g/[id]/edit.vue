@@ -17,7 +17,7 @@ const { nameOf, seed } = useProfiles();
 const group = ref<Group | null>(null);
 usePageTitle(() => [t("groupEdit.title"), group.value?.name]);
 const loading = ref(true);
-const toast = ref<string | null>(null);
+const { toast, showToast } = useToast();
 const saving = ref(false);
 const showAddMember = ref(false);
 const showImport = ref(false);
@@ -32,15 +32,6 @@ const emoji = ref("🧾");
 const currency = ref("EUR");
 const simplifyTransfers = ref(true);
 const seeded = ref(false);
-
-let toastTimer: ReturnType<typeof setTimeout> | null = null;
-function showToast(msg: string) {
-  toast.value = msg;
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.value = null;
-  }, 2400);
-}
 
 const canManage = computed(() => {
   if (!group.value || !user.value) return false;

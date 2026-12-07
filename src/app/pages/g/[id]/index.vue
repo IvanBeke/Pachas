@@ -38,20 +38,11 @@ const editingExpense = ref<Expense | null>(null);
 const showSettle = ref(false);
 const showAddMember = ref(false);
 const settlePreset = ref<{ from: string; to: string } | undefined>(undefined);
-const toast = ref<string | null>(null);
+const { toast, showToast } = useToast();
 const confirmDelete = ref<string | null>(null);
 const recurring = ref<RecurringExpense[]>([]);
 const showRecurringModal = ref(false);
 const editingRecurring = ref<RecurringExpense | null>(null);
-let toastTimer: ReturnType<typeof setTimeout> | null = null;
-
-function showToast(msg: string) {
-  toast.value = msg;
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.value = null;
-  }, 2400);
-}
 
 const isGroupElevated = computed(() => {
   const role = group.value?.members.find((m) => m.userId === user.value?.id)?.role;

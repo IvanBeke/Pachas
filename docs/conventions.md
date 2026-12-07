@@ -110,6 +110,7 @@ behavior.
   a `watch` on `tab`, not only from the click, so links and back/forward work. A page
   whose tabs are not a fixed list (the budget's months) uses `useRouteTabWith(parse,
   defaultTab)`, which `useRouteTab` is built on.
+- A page's short message at the bottom comes from `useToast()`; don't copy its timer.
 - Every page sets its browser title with `usePageTitle([...])`, segments from most
   to least specific. The ` · Pachas` suffix comes from the `titleTemplate` in
   `app.vue`, so don't add it by hand. The default tab of a page adds no segment
