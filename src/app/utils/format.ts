@@ -24,8 +24,15 @@ export function fmt(amount: number, currency: string, locale = formatLocale.valu
   }
 }
 
+/** `YYYY-MM-DD` of a moment in the browser's own calendar (not UTC), so "today" is the user's today. */
+export function localDateStr(date: Date = new Date()): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export function todayStr(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localDateStr();
 }
 
 type TranslateFn = (key: string, ...args: unknown[]) => string;
@@ -44,7 +51,9 @@ export function timeAgo(ts: number, t?: TranslateFn): string {
 
 export function dateLabel(iso: string, t?: TranslateFn): string {
   const today = todayStr();
-  const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const yesterdayDate = new Date();
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const y = localDateStr(yesterdayDate);
   if (iso === today) return t ? t("date.today") : "Hoy";
   if (iso === y) return t ? t("date.yesterday") : "Ayer";
   const dt = new Date(iso + "T00:00:00");

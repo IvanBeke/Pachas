@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { fmt, type ExpenseItem } from "../app/utils/format";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { dateLabel, fmt, localDateStr, todayStr, type ExpenseItem } from "../app/utils/format";
 import { itemsTotals } from "../app/utils/splits";
 
 describe("fmt", () => {
@@ -55,5 +55,39 @@ describe("itemsTotals", () => {
 
   it("returns zeros for an empty basket", () => {
     expect(itemsTotals([], ["a", "b"])).toEqual({ a: 0, b: 0 });
+  });
+});
+
+describe("dates in the user's own calendar", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    vi.useRealTimers();
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+
+  it("formats a date as YYYY-MM-DD with zero padding", () => {
+    expect(localDateStr(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+  });
+
+  it("is the local day, not the UTC day, around midnight", () => {
+    process.env.TZ = "Pacific/Auckland"; // UTC+13 in January
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T20:00:00Z")); // already 1 January there
+    expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-31");
+    expect(todayStr()).toBe("2027-01-01");
+
+    process.env.TZ = "America/Los_Angeles"; // UTC-8 in January
+    vi.setSystemTime(new Date("2027-01-01T03:00:00Z")); // still 31 December there
+    expect(todayStr()).toBe("2026-12-31");
+  });
+
+  it("labels today and yesterday by the local day", () => {
+    process.env.TZ = "Pacific/Auckland";
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T20:00:00Z"));
+    const label = (key: string) => key;
+    expect(dateLabel("2027-01-01", label)).toBe("date.today");
+    expect(dateLabel("2026-12-31", label)).toBe("date.yesterday");
   });
 });

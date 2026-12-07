@@ -1,7 +1,7 @@
 import type { Balance, SuggestedTransfer } from "../composables/useGroupDetail";
 import { fromCents, toCents } from "../../shared/money";
 import { maxPaymentCents, owesMoney } from "../../shared/payment-rules";
-import type { Expense, Settlement } from "./format";
+import { localDateStr, type Expense, type Settlement } from "./format";
 
 /**
  * The payments a person may see and record: group creators and admins see all
@@ -98,7 +98,7 @@ export function feedItems(expenses: Expense[], settlements: Settlement[]): FeedI
     })),
     ...settlements.map((settlement) => ({
       kind: "settlement" as const,
-      date: new Date(settlement.createdAt || 0).toISOString().slice(0, 10),
+      date: localDateStr(new Date(settlement.createdAt || 0)),
       ts: settlement.createdAt || 0,
       settlement,
     })),
