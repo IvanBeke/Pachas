@@ -33,8 +33,8 @@ decimal units; `src/server/utils/groups.ts` converts at the database boundary.
 Everything has two decimals: what people type (amounts, item prices, exact
 splits) and what the server derives (the base-currency amount, shares, balances,
 settlements). A converted total is rounded to the cent (10 USD × 0.9213 = 9.21 €).
-A group's base currency is fixed once it has expenses because each expense stores
-a base-currency amount.
+A group's base currency is fixed once it has expenses or budget entries, because
+each expense stores a base-currency amount and a budget entry is bare cents in it.
 
 Shares are whole cents: 10 ÷ 3 = 3.34 / 3.33 / 3.33 and 10.01 ÷ 2 = 5.01 / 5.00.
 Leftover cents go to the largest remainders (so 8.867 rounds up and 8.893 down),
@@ -124,6 +124,50 @@ space in the list rows. The column is only as wide as its content (capped at
 200px) and the list takes the rest. It reuses the balances already polled from
 `/summary`, so it needs no extra request.
 
+## Budget
+
+`/g/:id/budget` is a full-screen, spreadsheet-style page (a body class lifts the
+640px column limit). Each month is a sheet: a first "Income" column, then one
+column per category, a cell per entry and a totals row. The "Recap" tab has one
+row per month (income, every category, expenses, balance) and is read-only;
+clicking a row opens that month's sheet.
+
+A sheet combines two sources. **Split expenses** are the group's expenses in
+that month (`substr(date, 1, 7)`), by category, at their full `amount_base`
+(not a member's share); settlements are not counted. They are read-only here.
+**Manual entries** (`budget_entries`) are incomes and extra expenses that never
+touch balances. They are in the group's base currency, in cents, and keyed by a
+`YYYY-MM` month; an expense entry has a category (`ON DELETE RESTRICT`, moved by
+`deleteCategoryMigrating` like expenses), an income has none. Any member can
+add, edit or delete any entry.
+
+The grid (`BudgetGrid.vue`, with `useGridSelection` for selection and navigation and
+`useGridRangeActions` for delete, copy, cut and paste; their logic that needs no DOM
+lives in `app/utils/budget-grid.ts`, `budget-clipboard.ts` and `budget-amount.ts`)
+follows Excel's keyboard and mouse model: left click and arrows select,
+Shift and dragging select a range, Ctrl+arrow, Home, End, Ctrl+Home/End and
+PageUp/PageDown navigate, typing edits the amount in place, Enter or right click
+opens the edit popup, Delete clears manual entries, and Ctrl+C/X/V use the system
+clipboard as tab-separated text (amounts only), so blocks can be exchanged with
+Excel. A paste, cut or delete that would touch a group expense, or a paste that
+has a cell that isn't a positive amount or doesn't fit, is cancelled whole. A cut
+removes its entries only when it is pasted.
+
+The page sends the writes one after another, so entries keep the order they were
+typed in, and reloads the sheet once the last one has finished. Until then an amount
+just added to a column is shown by the grid itself, so typing can go on without
+waiting for the server. A failed write shows a message by status (an entry that no
+longer exists, no permission, or a general one) and still reloads the sheet. A batch
+holds at most 100 changes, so a paste, cut or range delete that needs more is
+refused up front with a message.
+
+The server computes every total (`shared/budget.ts` in cents, converted to
+decimals in `server/utils/budget.ts`); the browser only displays them. The view
+does not poll and has no ETag: `GET /budget` returns only the months with data,
+`GET /budget?month=` one sheet, `GET /budget/recap` the recap, each fetched when
+its tab opens and again after the user's own writes. The current month is always
+a tab and the default one.
+
 ## Database and startup
 
 `src/server/db/schema.ts` is the schema source of truth. Generate migrations
@@ -168,6 +212,11 @@ All routes are under `/api`. Everything except `health`, `config`, `login`,
   `PATCH|DELETE /groups/:gid/recurring/:rid`.
 - Import: `POST /groups/:gid/import/analyze` (dry run),
   `POST /groups/:gid/import` (multipart CSV upload).
+- Budget: `GET /groups/:gid/budget` (the list of months with data, or one sheet
+  with `?month=YYYY-MM`), `GET /groups/:gid/budget/recap`;
+  `POST /groups/:gid/budget-entries/batch` (up to 100 creates, updates and deletes,
+  applied together or not at all, answering with the ids it created). It is the
+  only write route: every edit, paste, cut and delete in the grid goes through it.
 
 ## Settlement and import details
 

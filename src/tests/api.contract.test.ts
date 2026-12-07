@@ -494,6 +494,22 @@ describe.skipIf(!reachable)("expense deletion authorisation", () => {
     expect(late.status).toBe(409);
   });
 
+  it("freezes the base currency once the group has budget entries", async () => {
+    const created = await api(ownerCookie, "POST", "/api/groups", {
+      name: `${GROUP_NAME}ccy-budget`,
+      baseCurrency: "EUR",
+      memberIds: [ownerId],
+    });
+    const gid = String(created.json.id);
+    expect((await api(ownerCookie, "GET", `/api/groups/${gid}`)).json.hasExpenses).toBe(false);
+    await api(ownerCookie, "POST", `/api/groups/${gid}/budget-entries/batch`, {
+      operations: [{ op: "create", kind: "income", month: "2026-12", amount: 100 }],
+    });
+    expect((await api(ownerCookie, "GET", `/api/groups/${gid}`)).json.hasExpenses).toBe(true);
+    const late = await api(ownerCookie, "PATCH", `/api/groups/${gid}`, { baseCurrency: "USD" });
+    expect(late.status).toBe(409);
+  });
+
   it("does not let a wildcard query dump the user directory", async () => {
     for (const q of ["%25%25", "__", "_%"]) {
       const r = await api(ownerCookie, "GET", `/api/users/search?q=${q}`);
@@ -1466,5 +1482,155 @@ describe.skipIf(!reachable)("group summary", () => {
     expect(changed.status).toBe(200);
     const body = (await changed.json()) as { expenses: { amountBase: number }[] };
     expect(body.expenses).toEqual([expect.objectContaining({ amountBase: 3 })]);
+  });
+});
+
+describe.skipIf(!reachable)("group budget", () => {
+  it("serves one sheet at a time and lets any member edit manual entries", async () => {
+    const owner = await register(`__to${RUN}budo`, "budget-pass-123");
+    const member = await register(`__tm${RUN}budm`, "budget-pass-123");
+    const outsider = await register(`__tx${RUN}budx`, "budget-pass-123");
+    const group = await api(owner.cookie, "POST", "/api/groups", {
+      name: `${GROUP_NAME}budget`,
+      baseCurrency: "EUR",
+      memberIds: [member.me.id],
+    });
+    const gid = String(group.json.id);
+    const rent = await api(owner.cookie, "POST", `/api/groups/${gid}/expenses`, {
+      title: "Rent",
+      amount: 710.68,
+      paidBy: owner.me.id,
+      participants: [owner.me.id, member.me.id],
+      date: "2026-12-01",
+    });
+    // A member can load one expense (to open it from the sheet); outsiders and unknown ids can't.
+    const one = await api(member.cookie, "GET", `/api/groups/${gid}/expenses/${rent.json.id}`);
+    expect(one.status).toBe(200);
+    expect(one.json).toMatchObject({ id: rent.json.id, title: "Rent", amountBase: 710.68 });
+    expect(Object.keys(one.json.splits as object)).toHaveLength(2);
+    expect((await api(outsider.cookie, "GET", `/api/groups/${gid}/expenses/${rent.json.id}`)).status).toBe(403);
+    expect((await api(owner.cookie, "GET", `/api/groups/${gid}/expenses/nope`)).status).toBe(404);
+    const cats = (await api(owner.cookie, "GET", "/api/categories")).json as unknown as { id: number }[];
+    const category = String(cats[0]?.id);
+
+    type Sheet = {
+      month: string;
+      columns: { key: string; total: number; cells: { id: string; source: string; amount: number }[] }[];
+      income: number;
+      expenses: number;
+      balance: number;
+    };
+    const sheet = async (cookie: string, month: string) =>
+      (await api(cookie, "GET", `/api/groups/${gid}/budget?month=${month}`)).json.sheet as Sheet;
+
+    expect((await api(owner.cookie, "GET", `/api/groups/${gid}/budget`)).json).toEqual({
+      months: ["2026-12"],
+    });
+    const december = await sheet(member.cookie, "2026-12");
+    expect(december.columns[0]?.key).toBe("income");
+    expect(december.expenses).toBe(710.68);
+    // Another month's sheet does not carry December's data.
+    expect((await sheet(member.cookie, "2026-11")).expenses).toBe(0);
+
+    const batch = (cookie: string, operations: unknown) =>
+      api(cookie, "POST", `/api/groups/${gid}/budget-entries/batch`, { operations });
+
+    const income = await batch(member.cookie, [
+      { op: "create", kind: "income", month: "2026-12", amount: 400, title: "Salary" },
+    ]);
+    expect(income.status).toBe(200);
+    const extra = await batch(owner.cookie, [
+      { op: "create", kind: "expense", category, month: "2026-12", amount: 5.5 },
+    ]);
+    expect(extra.status).toBe(200);
+    const [incomeId] = income.json.ids as string[];
+    const [extraId] = extra.json.ids as string[];
+
+    // The owner edits an entry the member created.
+    const edit = await batch(owner.cookie, [
+      { op: "update", id: incomeId, amount: 450, title: "Salary + bonus" },
+    ]);
+    expect(edit.status).toBe(200);
+    const after = await sheet(owner.cookie, "2026-12");
+    expect(after.income).toBe(450);
+    expect(after.columns[0]?.cells[0]).toMatchObject({ source: "manual", title: "Salary + bonus" });
+    expect(after.expenses).toBe(716.18);
+
+    const recap = (await api(member.cookie, "GET", `/api/groups/${gid}/budget/recap`)).json
+      .recap as { month: string; income: number; expenses: number; balance: number }[];
+    expect(recap).toEqual([expect.objectContaining({ month: "2026-12", income: 450, expenses: 716.18 })]);
+
+    expect((await batch(member.cookie, [{ op: "delete", id: extraId }])).status).toBe(200);
+    expect((await sheet(owner.cookie, "2026-12")).expenses).toBe(710.68);
+    expect((await batch(member.cookie, [{ op: "delete", id: extraId }])).status).toBe(404);
+  });
+
+  it("applies a batch of changes atomically", async () => {
+    const owner = await register(`__to${RUN}bato`, "budget-pass-123");
+    const outsider = await register(`__tx${RUN}batx`, "budget-pass-123");
+    const group = await api(owner.cookie, "POST", "/api/groups", {
+      name: `${GROUP_NAME}budget-batch`,
+      baseCurrency: "EUR",
+      memberIds: [],
+    });
+    const gid = String(group.json.id);
+    const batch = (cookie: string, operations: unknown) =>
+      api(cookie, "POST", `/api/groups/${gid}/budget-entries/batch`, { operations });
+    const incomeOf = async () =>
+      ((await api(owner.cookie, "GET", `/api/groups/${gid}/budget?month=2026-12`)).json.sheet as {
+        columns: { cells: { id: string; amount: number }[] }[];
+      }).columns[0]!.cells;
+
+    const created = await batch(owner.cookie, [
+      { op: "create", kind: "income", month: "2026-12", amount: 10 },
+      { op: "create", kind: "income", month: "2026-12", amount: 20.5 },
+    ]);
+    expect(created.status).toBe(200);
+    const [first] = await incomeOf();
+    expect((await incomeOf()).map((c) => c.amount)).toEqual([10, 20.5]);
+
+    const failed = await batch(owner.cookie, [
+      { op: "update", id: first!.id, amount: 99 },
+      { op: "delete", id: "missing" },
+    ]);
+    expect(failed.status).toBe(404);
+    expect((await incomeOf()).map((c) => c.amount)).toEqual([10, 20.5]);
+
+    expect((await batch(owner.cookie, [{ op: "update", id: first!.id, amount: -1 }])).status).toBe(400);
+    expect((await batch(owner.cookie, [])).status).toBe(400);
+    expect((await batch(outsider.cookie, [{ op: "delete", id: first!.id }])).status).toBe(403);
+
+    const done = await batch(owner.cookie, [
+      { op: "update", id: first!.id, amount: 11 },
+      { op: "delete", id: (await incomeOf())[1]!.id },
+    ]);
+    expect(done.status).toBe(200);
+    expect((await incomeOf()).map((c) => c.amount)).toEqual([11]);
+  });
+
+  it("validates entries and keeps outsiders out", async () => {
+    const owner = await register(`__to${RUN}bvo`, "budget-pass-123");
+    const outsider = await register(`__tx${RUN}bvx`, "budget-pass-123");
+    const group = await api(owner.cookie, "POST", "/api/groups", {
+      name: `${GROUP_NAME}budget-validation`,
+      baseCurrency: "EUR",
+      memberIds: [],
+    });
+    const gid = String(group.json.id);
+    const post = (cookie: string, entry: unknown) =>
+      api(cookie, "POST", `/api/groups/${gid}/budget-entries/batch`, { operations: [{ op: "create", ...(entry as object) }] });
+
+    expect((await post(owner.cookie, { kind: "x", month: "2026-12", amount: 1 })).status).toBe(400);
+    expect((await post(owner.cookie, { kind: "income", month: "2026-13", amount: 1 })).status).toBe(400);
+    expect((await post(owner.cookie, { kind: "expense", month: "2026-12", amount: 1 })).status).toBe(400);
+    for (const amount of [0, -1, "1e400", "abc"]) {
+      expect((await post(owner.cookie, { kind: "income", month: "2026-12", amount })).status).toBe(400);
+    }
+    expect((await api(owner.cookie, "GET", `/api/groups/${gid}/budget?month=nope`)).status).toBe(400);
+
+    expect((await post(outsider.cookie, { kind: "income", month: "2026-12", amount: 1 })).status).toBe(403);
+    expect((await api(outsider.cookie, "GET", `/api/groups/${gid}/budget`)).status).toBe(403);
+    expect((await api(outsider.cookie, "GET", `/api/groups/${gid}/budget/recap`)).status).toBe(403);
+    expect((await api("", "GET", `/api/groups/${gid}/budget/recap`)).status).toBe(401);
   });
 });

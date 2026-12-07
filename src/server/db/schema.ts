@@ -277,6 +277,36 @@ export const recurringExpenses = sqliteTable(
   ],
 );
 
+/**
+ * Manual incomes and extra expenses shown on the group's budget sheets. They
+ * are independent from split expenses: they never touch balances. `amount` is
+ * integer cents in the group's base currency; `month` is `YYYY-MM`.
+ */
+export const budgetEntries = sqliteTable(
+  "budget_entries",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["income", "expense"] }).notNull(),
+    /** Null for income, required for an expense. */
+    category: integer("category").references(() => categories.id, { onDelete: "restrict" }),
+    month: text("month").notNull(),
+    title: text("title").notNull().default(""),
+    amount: integer("amount").notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    index("idx_budget_entries_group_month").on(t.groupId, t.month),
+    index("idx_budget_entries_category").on(t.category),
+    index("idx_budget_entries_created_by").on(t.createdBy),
+  ],
+);
+
 export const appSessions = sqliteTable(
   "app_sessions",
   {

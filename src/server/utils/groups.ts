@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { runtimeDb as db } from "./client";
 import {
+  budgetEntries,
   expenseSplits,
   expenses,
   groupMembers,
@@ -250,7 +251,7 @@ function toPublicGroup(row: GroupRow, members: GroupMember[]): PublicGroup {
  * Every mutation starts here, so permissions are evaluated against the same
  * snapshot the write is applied to.
  */
-async function authorizeWrite(
+export async function authorizeWrite(
   tx: DbTransaction,
   gid: string,
   actorId: string,
@@ -295,13 +296,24 @@ export async function requireMember(
   return group;
 }
 
-export async function hasExpenses(gid: string): Promise<boolean> {
-  const rows = await db
+/**
+ * Whether the group has money recorded in its base currency, which freezes the
+ * currency: expenses (`amount_base`) and manual budget entries both store bare
+ * cents that a currency change would silently reinterpret.
+ */
+export async function holdsMoney(gid: string, executor: QueryExecutor = db): Promise<boolean> {
+  const [expense] = await executor
     .select({ id: expenses.id })
     .from(expenses)
     .where(eq(expenses.groupId, gid))
     .limit(1);
-  return rows.length > 0;
+  if (expense) return true;
+  const [entry] = await executor
+    .select({ id: budgetEntries.id })
+    .from(budgetEntries)
+    .where(eq(budgetEntries.groupId, gid))
+    .limit(1);
+  return !!entry;
 }
 
 export async function getUsersByIds(ids: string[]) {
@@ -499,17 +511,11 @@ export async function updateGroup(
       baseCurrency: patch.baseCurrency ?? row.baseCurrency,
       simplifyTransfers: patch.simplifyTransfers ?? row.simplifyTransfers,
     };
-    // `amount_base` is denormalised into every expense row, so changing the
-    // base currency after expenses exist would silently reinterpret the whole
-    // historical ledger with no conversion applied. Frozen once money is in.
-    if (next.baseCurrency !== row.baseCurrency) {
-      const [existing] = await tx
-        .select({ n: count() })
-        .from(expenses)
-        .where(eq(expenses.groupId, gid));
-      if ((existing?.n ?? 0) > 0) {
-        throw createError({ statusCode: 409, message: "base_currency_locked" });
-      }
+    // `amount_base` is denormalised into every expense row (and budget entries
+    // are bare cents), so changing the base currency after money is recorded
+    // would silently reinterpret the whole history with no conversion applied.
+    if (next.baseCurrency !== row.baseCurrency && (await holdsMoney(gid, tx))) {
+      throw createError({ statusCode: 409, message: "base_currency_locked" });
     }
     if (row.simplifyTransfers && !next.simplifyTransfers) {
       const ledger = await loadPairwiseLedger(gid, tx, row);
@@ -552,12 +558,16 @@ export interface ExpensePayload {
   nextCursor: number;
 }
 
-export async function getExpenses(gid: string) {
+/** The group's expenses, or just the one named by `eid`. */
+async function loadExpenses(gid: string, eid?: string) {
+  const where = eid
+    ? and(eq(expenses.groupId, gid), eq(expenses.id, eid))
+    : eq(expenses.groupId, gid);
   const [rows, splitRows] = await Promise.all([
     db
       .select()
       .from(expenses)
-      .where(eq(expenses.groupId, gid))
+      .where(where)
       .orderBy(desc(expenses.date), desc(expenses.createdAt)),
     db
       .select({
@@ -567,7 +577,7 @@ export async function getExpenses(gid: string) {
       })
       .from(expenseSplits)
       .innerJoin(expenses, eq(expenseSplits.expenseId, expenses.id))
-      .where(eq(expenses.groupId, gid)),
+      .where(where),
   ]);
   const splitMap: Record<string, Record<string, number>> = {};
   for (const s of splitRows) {
@@ -591,6 +601,14 @@ export async function getExpenses(gid: string) {
     recurringId: e.recurringId,
     splits: splitMap[e.id] || {},
   }));
+}
+
+export function getExpenses(gid: string) {
+  return loadExpenses(gid);
+}
+
+export async function getExpense(gid: string, eid: string) {
+  return (await loadExpenses(gid, eid))[0] ?? null;
 }
 
 function assertParticipantsAreMembers(

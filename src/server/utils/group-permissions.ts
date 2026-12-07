@@ -10,6 +10,7 @@ export type GroupPermissionAction =
   | "expense.manage.any"
   | "recurring.create"
   | "recurring.manage.any"
+  | "budget.write"
   | { type: "member.remove"; targetUserId: string }
   | { type: "member.role.change"; targetUserId: string; role: GroupRole }
   | { type: "expense.update" | "expense.delete"; ownerId: string }
@@ -45,6 +46,7 @@ export function canGroupAction(
         return role === GroupRole.Creator;
       case "expense.create":
       case "recurring.create":
+      case "budget.write":
         return true;
       case "member.add":
       case "import":

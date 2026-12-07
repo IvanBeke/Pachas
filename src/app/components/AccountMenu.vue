@@ -2,7 +2,7 @@
 import type { Profile } from "~/utils/format";
 import { useAuth } from "~/composables/useAuth";
 
-const props = defineProps<{ user: Profile }>();
+const props = defineProps<{ user: Profile; hideAdmin?: boolean }>();
 
 const { t } = useI18n();
 const { logout } = useAuth();
@@ -34,7 +34,7 @@ const { logout } = useAuth();
       <span class="phone-sr-only">{{ props.user.name || props.user.username }}</span>
     </button>
     <button
-      v-if="props.user.role === 'admin'"
+      v-if="props.user.role === 'admin' && !props.hideAdmin"
       class="btn btn-sm"
       style="margin-left: 2px"
       @click="navigateTo('/admin')"

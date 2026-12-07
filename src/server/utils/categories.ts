@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { runtimeDb as db } from "./client";
 import { defaultCategory } from "../../shared/categories";
 import {
+  budgetEntries,
   categories,
   categoryTitleLinks,
   expenses,
@@ -12,7 +13,7 @@ import { writeTransaction } from "./sqlite-writes";
 
 /**
  * Deletes a category, moving everything that pointed at it to `migrateTo`:
- * expenses, recurring templates (so future occurrences don't reference a
+ * expenses, budget entries, recurring templates (so future occurrences don't reference a
  * deleted category) and title links (which `ON DELETE CASCADE` would
  * otherwise silently drop).
  */
@@ -41,6 +42,10 @@ export function deleteCategoryMigrating(id: number, migrateTo: number): Promise<
       .set({ category: migrateTo })
       .where(eq(recurringExpenses.category, id));
     await tx
+      .update(budgetEntries)
+      .set({ category: migrateTo })
+      .where(eq(budgetEntries.category, id));
+    await tx
       .update(categoryTitleLinks)
       .set({ categoryId: migrateTo })
       .where(eq(categoryTitleLinks.categoryId, id));
@@ -55,11 +60,21 @@ export interface CategoryContext {
   defaultId: string;
 }
 
-export async function loadCategoryContext(): Promise<CategoryContext> {
-  const rows = await db
+/** Every category in display order. */
+function orderedCategories() {
+  return db
     .select({ id: categories.id, title: categories.title })
     .from(categories)
     .orderBy(asc(categories.position), asc(categories.id));
+}
+
+/** The ids (as stored on expenses) of every category, in display order. */
+export async function listCategoryIds(): Promise<string[]> {
+  return (await orderedCategories()).map((row) => String(row.id));
+}
+
+export async function loadCategoryContext(): Promise<CategoryContext> {
+  const rows = await orderedCategories();
   const fallback = defaultCategory(rows);
   // The startup seed always recreates "General", so this cannot happen.
   if (!fallback) throw new Error("categories table is empty");

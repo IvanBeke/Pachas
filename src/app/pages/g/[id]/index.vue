@@ -192,6 +192,9 @@ onMounted(async () => {
             <button v-if="isGroupElevated" class="btn btn-sm" @click="showAddMember = true">
               {{ t("group.addPerson") }}
             </button>
+            <button class="btn btn-sm" @click="navigateTo(`/g/${gid}/budget`)">
+              {{ t("budget.title") }}
+            </button>
             <button class="btn btn-sm" @click="navigateTo(`/g/${gid}/edit`)">
               {{ t("groupEdit.editGroup") }}
             </button>

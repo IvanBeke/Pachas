@@ -86,6 +86,13 @@ describe("group role permissions", () => {
     })).toBe(false);
   });
 
+  it("lets any member write budget entries, but not a non-member", () => {
+    for (const id of ["creator", "admin", "member", "other"]) {
+      expect(canGroupAction({ id }, group, "budget.write")).toBe(true);
+    }
+    expect(canGroupAction({ id: "stranger" }, group, "budget.write")).toBe(false);
+  });
+
   it("restricts group deletion to the group creator", () => {
     expect(canGroupAction({ id: "creator" }, group, "group.delete")).toBe(true);
     expect(canGroupAction({ id: "admin" }, group, "group.delete")).toBe(false);

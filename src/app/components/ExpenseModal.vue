@@ -294,6 +294,14 @@ async function submit() {
   }
 }
 
+/** Esc closes the form, unless the items sheet or another control already handled it. */
+function onEscape(event: KeyboardEvent) {
+  if (event.key === "Escape" && !event.defaultPrevented && !showItems.value) emit("close");
+}
+
+onMounted(() => document.addEventListener("keydown", onEscape));
+onUnmounted(() => document.removeEventListener("keydown", onEscape));
+
 const splitTypes = [
   { value: "equal", label: "expenseModal.splitEqual" },
   { value: "exact", label: "expenseModal.splitExact" },

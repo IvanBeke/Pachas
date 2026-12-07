@@ -32,7 +32,8 @@ behavior.
   (`maxPaymentCents`) and the payer must owe money (`owesMoney`), judged from the
   payer and receiver, not the person recording it, so recording one can't create a
   debt for someone who is not owed anything.
-- Group base currency is immutable after expenses exist.
+- Group base currency is immutable once the group has expenses or budget entries
+  (`holdsMoney` in `server/utils/groups.ts`).
 
 ## Categories
 
@@ -41,6 +42,16 @@ behavior.
   (General). See [architecture](./architecture.md#default-category).
 - Pick the default only through `defaultCategory` (`shared/categories.ts`), and
   delete a category only through `deleteCategoryMigrating`.
+
+## Budget
+
+- Budget totals (column totals, expenses, balance, recap) are computed on the
+  server in cents by `shared/budget.ts`; the browser never sums them. Manual
+  entries are always in the group base currency and never affect balances.
+- A budget expense entry stores a category **id** validated against
+  `categories` (there is no default); an income has none. Category deletion must
+  move budget entries too (`deleteCategoryMigrating`).
+- The budget view loads one sheet per request and does not poll.
 
 ## Title links
 
@@ -63,6 +74,7 @@ behavior.
 | Action | Creator | Group admin | Member |
 |---|---|---|---|
 | Add expenses, recurring expenses, settlements they owe or are owed | ✓ | ✓ | ✓ |
+| Add, edit or delete any budget entry | ✓ | ✓ | ✓ |
 | Edit or delete any expense / recurring expense | ✓ | ✓ | own only |
 | Record a settlement between two other people | ✓ | ✓ | — |
 | Delete a settlement | recorder only | recorder only | recorder only |
@@ -95,7 +107,9 @@ behavior.
 - The selected tab lives in the URL as `?tab=<id>` through `useRouteTab([...])`;
   the first id is the default and is left out of the URL, and each change is a
   history `push`. Don't keep tab state in a local `ref`, and load a tab's data from
-  a `watch` on `tab`, not only from the click, so links and back/forward work.
+  a `watch` on `tab`, not only from the click, so links and back/forward work. A page
+  whose tabs are not a fixed list (the budget's months) uses `useRouteTabWith(parse,
+  defaultTab)`, which `useRouteTab` is built on.
 - Every page sets its browser title with `usePageTitle([...])`, segments from most
   to least specific. The ` · Pachas` suffix comes from the `titleTemplate` in
   `app.vue`, so don't add it by hand. The default tab of a page adds no segment

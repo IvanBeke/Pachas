@@ -49,6 +49,8 @@
     -webkit-font-smoothing:antialiased; overscroll-behavior-y:none;
   }
   #app{ min-height:100%; display:flex; flex-direction:column; max-width:640px; margin:0 auto; position:relative; }
+  /* The budget view is a full-screen spreadsheet, not a phone-width column. */
+  body.budget-view #app{ max-width:none; }
 
   /* ---------- header ---------- */
   .topbar{
@@ -240,3 +242,8 @@
   .profile-success{ background:var(--positive-bg); color:var(--positive); font-size:13px; padding:9px 12px; border-radius:8px; margin-bottom:14px; }
   .auth-switch{ text-align:center; margin-top:16px; font-size:13px; color:var(--ink-faint); }
   .auth-switch a{ color:var(--accent); font-weight:600; cursor:pointer; text-decoration:none; }
+
+  /* ---------- budget sheets (the month grid and the recap) ---------- */
+  .sheet-table{ min-width:100%; border-collapse:separate; border-spacing:0; font-size:13px; font-variant-numeric:tabular-nums; }
+  .sheet-table th, .sheet-table td{ border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:0 8px; height:28px; white-space:nowrap; }
+  .sheet-table thead th{ position:sticky; top:0; z-index:3; background:var(--accent); color:var(--accent-ink); font-weight:700; text-align:center; user-select:none; }
