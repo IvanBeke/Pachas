@@ -132,6 +132,14 @@
     "markPaid": "Mark as paid",
     "cancel": "Cancel"
   },
+  "errors": {
+    "offline": "Couldn't reach the server. Check your connection and try again.",
+    "signedOut": "Your session has expired. Sign in again.",
+    "forbidden": "You don't have permission to do that.",
+    "notFound": "That no longer exists, or you don't have access to it.",
+    "tooManyRequests": "Too many attempts. Wait a moment and try again.",
+    "server": "The server had a problem. Try again in a moment."
+  },
   "budget": {
     "title": "Budget",
     "recap": "Recap",
@@ -154,7 +162,6 @@
     "pasteOutside": "The pasted data doesn't fit here: it goes past the last column or starts below the next free cell.",
     "invalidAmount": "Enter an amount greater than zero.",
     "entryGone": "That entry no longer exists. The sheet has been reloaded.",
-    "notAllowed": "You can't change this budget.",
     "retry": "Try again",
     "couldntSave": "Couldn't save.",
     "couldntLoad": "Couldn't load the budget."

@@ -4,6 +4,7 @@ import EmojiPicker from "~/components/EmojiPicker.vue";
 import { useAutofocus } from "~/composables/useAutofocus";
 
 const { t } = useI18n();
+const errorMessage = useErrorMessage();
 
 const emit = defineEmits<{
   close: [];
@@ -68,7 +69,7 @@ async function submit() {
     emit("created", g.id);
     await navigateTo(`/g/${g.id}`);
   } catch (e: unknown) {
-    emit("error", (e as Error)?.message || t("groupModal.couldntCreate"));
+    emit("error", errorMessage(e, t("groupModal.couldntCreate")));
   }
 }
 </script>

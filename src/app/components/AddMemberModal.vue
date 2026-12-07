@@ -2,6 +2,7 @@
 import type { Profile } from "~/utils/format";
 
 const { t } = useI18n();
+const errorMessage = useErrorMessage();
 
 const props = defineProps<{ groupId: string; groupName: string; existing: string[] }>();
 const emit = defineEmits<{ close: []; added: []; error: [msg: string] }>();
@@ -38,7 +39,7 @@ async function pick(id: string) {
     });
     emit("added");
   } catch (e: unknown) {
-    emit("error", (e as Error)?.message || t("addMemberModal.couldntAdd"));
+    emit("error", errorMessage(e, t("addMemberModal.couldntAdd")));
   }
 }
 </script>

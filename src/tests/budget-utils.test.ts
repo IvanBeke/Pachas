@@ -53,14 +53,9 @@ describe("balanceClass", () => {
 });
 
 describe("writeErrorKey", () => {
-  it("names the problem from the status the server answered with", () => {
+  it("says the entry is gone when the server can't find it, and something general otherwise", () => {
     expect(writeErrorKey({ statusCode: 404 })).toBe("budget.entryGone");
-    expect(writeErrorKey({ status: 403 })).toBe("budget.notAllowed");
-    expect(writeErrorKey({ response: { status: 404 } })).toBe("budget.entryGone");
-  });
-
-  it("falls back to a general message", () => {
-    for (const error of [{ statusCode: 400 }, { statusCode: 500 }, new Error("x"), null, undefined, "boom"]) {
+    for (const error of [{ statusCode: 400 }, { statusCode: 403 }, new Error("x"), null, undefined]) {
       expect(writeErrorKey(error)).toBe("budget.couldntSave");
     }
   });

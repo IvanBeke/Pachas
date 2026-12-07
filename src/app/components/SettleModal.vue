@@ -15,6 +15,7 @@ import { fromCents, toCents } from "../../shared/money";
 import { maxPaymentCents } from "../../shared/payment-rules";
 
 const { t } = useI18n();
+const errorMessage = useErrorMessage();
 
 const props = defineProps<{
   group: Group;
@@ -137,7 +138,7 @@ async function submit() {
     });
     emit("saved");
   } catch (e: unknown) {
-    emit("error", (e as Error)?.message || t("settleModal.couldntRecord"));
+    emit("error", errorMessage(e, t("settleModal.couldntRecord")));
   }
 }
 </script>

@@ -23,6 +23,7 @@ import {
 import ItemsModal from "~/components/ItemsModal.vue";
 
 const { t, locale } = useI18n();
+const errorMessage = useErrorMessage();
 
 const props = defineProps<{
   group: Group;
@@ -290,7 +291,7 @@ async function submit() {
     }
     emit("saved");
   } catch (e: unknown) {
-    emit("error", (e as Error)?.message || t("expenseModal.couldntSave"));
+    emit("error", errorMessage(e, t("expenseModal.couldntSave")));
   }
 }
 

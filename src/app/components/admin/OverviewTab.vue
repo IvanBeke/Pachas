@@ -22,6 +22,7 @@ interface AdminData {
 const emit = defineEmits<{ error: [msg: string] }>();
 
 const { t } = useI18n();
+const errorMessage = useErrorMessage();
 
 const data = ref<AdminData | null>(null);
 
@@ -29,7 +30,7 @@ onMounted(async () => {
   try {
     data.value = await $fetch<AdminData>("/api/admin/overview");
   } catch (e: unknown) {
-    emit("error", (e as Error)?.message || t("admin.couldntLoad"));
+    emit("error", errorMessage(e, t("admin.couldntLoad")));
   }
 });
 </script>

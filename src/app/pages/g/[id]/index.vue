@@ -16,6 +16,7 @@ import NetBalances from "~/components/group/NetBalances.vue";
 import { GroupRole } from "../../../../shared/group-roles";
 
 const { t } = useI18n();
+const errorMessage = useErrorMessage();
 
 const route = useRoute();
 const gid = String(route.params.id);
@@ -63,7 +64,7 @@ function avatarInitial(id: string): string {
 function confirmTwice(key: string, action: () => Promise<void>) {
   if (confirmDelete.value === key) {
     confirmDelete.value = null;
-    action().catch((e: unknown) => showToast((e as Error)?.message || t("group.couldntDelete")));
+    action().catch((e: unknown) => showToast(errorMessage(e, t("group.couldntDelete"))));
     return;
   }
   confirmDelete.value = key;
@@ -104,7 +105,7 @@ async function delRecurring(rid: string) {
     await $fetch(`/api/groups/${gid}/recurring/${rid}`, { method: "DELETE" });
     await loadRecurring();
   } catch (e: unknown) {
-    showToast((e as Error)?.message || t("group.couldntDelete"));
+    showToast(errorMessage(e, t("group.couldntDelete")));
   }
 }
 

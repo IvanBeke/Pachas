@@ -132,6 +132,14 @@
     "markPaid": "Marcar como pagado",
     "cancel": "Cancelar"
   },
+  "errors": {
+    "offline": "No se pudo contactar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+    "signedOut": "Tu sesión ha caducado. Inicia sesión de nuevo.",
+    "forbidden": "No tienes permiso para hacer eso.",
+    "notFound": "Eso ya no existe, o no tienes acceso.",
+    "tooManyRequests": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
+    "server": "El servidor ha tenido un problema. Inténtalo de nuevo en un momento."
+  },
   "budget": {
     "title": "Presupuesto",
     "recap": "Resumen",
@@ -154,7 +162,6 @@
     "pasteOutside": "Los datos pegados no caben aquí: pasan de la última columna o empiezan por debajo de la siguiente celda libre.",
     "invalidAmount": "Introduce un importe mayor que cero.",
     "entryGone": "Esa entrada ya no existe. Se ha recargado la hoja.",
-    "notAllowed": "No puedes modificar este presupuesto.",
     "retry": "Reintentar",
     "couldntSave": "No se pudo guardar.",
     "couldntLoad": "No se pudo cargar el presupuesto."

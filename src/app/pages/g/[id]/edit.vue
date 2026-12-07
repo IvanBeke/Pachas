@@ -8,6 +8,7 @@ import EmojiPicker from "~/components/EmojiPicker.vue";
 import { GroupRole } from "../../../../shared/group-roles";
 
 const { t } = useI18n();
+const errorMessage = useErrorMessage();
 
 const route = useRoute();
 const gid = String(route.params.id);
@@ -135,7 +136,7 @@ function groupActionError(error: unknown, fallback: string): string {
   if (code === "pairwise_plan_includes_former_members") {
     return t("groupEdit.pairwiseFormerMembers");
   }
-  return (error as Error)?.message || fallback;
+  return errorMessage(error, fallback);
 }
 
 async function changeMemberRole(uid: string, event: Event) {
@@ -159,7 +160,7 @@ async function changeMemberRole(uid: string, event: Event) {
     await load();
   } catch (e: unknown) {
     select.value = roleOf(uid) || GroupRole.Member;
-    showToast((e as Error)?.message || t("groupEdit.roleFailed"));
+    showToast(errorMessage(e, t("groupEdit.roleFailed")));
   }
 }
 
@@ -168,7 +169,7 @@ async function deleteGroup() {
     await $fetch(`/api/groups/${gid}`, { method: "DELETE" });
     await navigateTo("/");
   } catch (e: unknown) {
-    showToast((e as Error)?.message || t("groupEdit.deleteFailed"));
+    showToast(errorMessage(e, t("groupEdit.deleteFailed")));
   } finally {
     confirmDeleteGroup.value = false;
   }

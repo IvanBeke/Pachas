@@ -111,6 +111,10 @@ behavior.
   whose tabs are not a fixed list (the budget's months) uses `useRouteTabWith(parse,
   defaultTab)`, which `useRouteTab` is built on.
 - A page's short message at the bottom comes from `useToast()`; don't copy its timer.
+- A failed request is shown through `useErrorMessage()` (`errorMessage(e, fallback)`),
+  never as `e.message`: `$fetch` puts the request line (`[POST] "/api/…": 404 Server
+  Error`) there. It gives a common message for offline, signed out, not allowed, not
+  found, too many requests and server trouble, and the caller's `fallback` otherwise.
 - Every page sets its browser title with `usePageTitle([...])`, segments from most
   to least specific. The ` · Pachas` suffix comes from the `titleTemplate` in
   `app.vue`, so don't add it by hand. The default tab of a page adds no segment

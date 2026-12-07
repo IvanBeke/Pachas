@@ -5,6 +5,7 @@ import EmojiPicker from "~/components/EmojiPicker.vue";
 const emit = defineEmits<{ error: [msg: string] }>();
 
 const { t, locale } = useI18n();
+const errorMessage = useErrorMessage();
 const { categories, refresh: loadCategories } = useCategories();
 const { refresh: loadLinks } = useCategoryLinks();
 
@@ -38,7 +39,7 @@ async function addCategory() {
     newIcon.value = "🧾";
     await loadCategories();
   } catch (e: unknown) {
-    emit("error", (e as Error)?.message || t("admin.couldntAdd"));
+    emit("error", errorMessage(e, t("admin.couldntAdd")));
   }
 }
 
@@ -63,7 +64,7 @@ async function saveEdit(id: number) {
     editingId.value = null;
     await loadCategories();
   } catch (e: unknown) {
-    emit("error", (e as Error)?.message || t("admin.couldntUpdate"));
+    emit("error", errorMessage(e, t("admin.couldntUpdate")));
   }
 }
 
@@ -84,7 +85,7 @@ async function removeCategory() {
     // Links of the deleted category now point at the migration target.
     await Promise.all([loadCategories(), loadLinks()]);
   } catch (e: unknown) {
-    emit("error", (e as Error)?.message || t("admin.couldntDelete"));
+    emit("error", errorMessage(e, t("admin.couldntDelete")));
   }
 }
 </script>

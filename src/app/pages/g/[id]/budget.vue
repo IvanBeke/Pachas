@@ -20,6 +20,7 @@ import BudgetGrid from "~/components/budget/BudgetGrid.vue";
 import BudgetRecap from "~/components/budget/BudgetRecap.vue";
 
 const { t, locale } = useI18n();
+const errorMessage = useErrorMessage();
 const route = useRoute();
 const gid = String(route.params.id);
 const { user, fetchMe } = useAuth();
@@ -68,9 +69,9 @@ async function load(id: string) {
   failed.value = false;
   try {
     await loadTab(id);
-  } catch {
+  } catch (error) {
     failed.value = true;
-    showToast(t("budget.couldntLoad"));
+    showToast(errorMessage(error, t("budget.couldntLoad")));
     return;
   }
   const keys =
@@ -95,7 +96,7 @@ function onBatch(operations: BudgetBatchOp[]) {
   inFlight++;
   writes = writes
     .then(() => applyBatch(operations))
-    .catch((error: unknown) => showToast(t(writeErrorKey(error))))
+    .catch((error: unknown) => showToast(errorMessage(error, t(writeErrorKey(error)))))
     .finally(async () => {
       if (--inFlight === 0) await refresh();
     });
@@ -104,8 +105,8 @@ function onBatch(operations: BudgetBatchOp[]) {
 async function onEditExpense(id: string) {
   try {
     editingExpense.value = await $fetch<Expense>(`/api/groups/${gid}/expenses/${id}`);
-  } catch {
-    showToast(t("budget.couldntLoad"));
+  } catch (error) {
+    showToast(errorMessage(error, t("budget.couldntLoad")));
   }
 }
 
