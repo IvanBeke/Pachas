@@ -74,7 +74,7 @@ try {
       }
       database
         .prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)")
-        .run(entry.tag, Date.now());
+        .run(entry.tag, Temporal.Now.instant().epochMilliseconds);
       database.exec("COMMIT");
     } catch (error) {
       database.exec("ROLLBACK");

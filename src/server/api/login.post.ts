@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { clientIp, hit, peek } from "../utils/rate-limit";
 import { findUserByUsername, createSession, selfUser } from "../utils/auth";
+import { nowMs } from "../../shared/dates";
 
 /**
  * Per-account does the real work against credential stuffing and is tight: ten
@@ -34,7 +35,7 @@ const PER_ACCOUNT_GLOBAL = { limit: 100, windowMs: 15 * 60_000 };
  * known-answer string.
  */
 const DECOY_HASH = bcrypt.hashSync(
-  `pachas-decoy-${Math.random()}-${Date.now()}`,
+  `pachas-decoy-${Math.random()}-${nowMs()}`,
   10,
 );
 

@@ -5,6 +5,7 @@ import { categories, categoryTitleLinks } from "../db/schema";
 import { MAX_LINK_TITLE } from "../../shared/category-links";
 import { normalizeText } from "../../shared/text";
 import { writeTransaction, type DbTransaction } from "./sqlite-writes";
+import { nowMs } from "../../shared/dates";
 
 /** Bounds the list every expense form downloads. */
 export const MAX_CATEGORY_LINKS = 1000;
@@ -95,7 +96,7 @@ export function createCategoryLink(
     if (total >= MAX_CATEGORY_LINKS) bad("link_limit_reached");
     const [row] = await tx
       .insert(categoryTitleLinks)
-      .values({ normalizedTitle, categoryId: input.categoryId, createdAt: Date.now() })
+      .values({ normalizedTitle, categoryId: input.categoryId, createdAt: nowMs() })
       .returning(viewColumns);
     if (!row) bad("link_create_failed", 500);
     return row;

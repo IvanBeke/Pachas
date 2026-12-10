@@ -21,7 +21,7 @@ describe("month keys", () => {
   });
 
   it("derives the key from a date", () => {
-    expect(monthKeyOf(new Date(2026, 0, 5))).toBe("2026-01");
+    expect(monthKeyOf(Temporal.PlainDate.from("2026-01-05"))).toBe("2026-01");
   });
 });
 

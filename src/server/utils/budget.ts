@@ -18,6 +18,7 @@ import {
   type BudgetTotal,
 } from "../../shared/budget";
 import { fromCents } from "../../shared/money";
+import { nowMs } from "../../shared/dates";
 
 /*
  * Totals are computed in integer cents by `shared/budget.ts` and converted to
@@ -135,7 +136,7 @@ export async function applyBudgetBatch(
   const created: string[] = [];
   await writeTransaction(async (tx) => {
     await authorizeWrite(tx, gid, userId, "budget.write");
-    const now = Date.now();
+    const now = nowMs();
     for (const [index, operation] of operations.entries()) {
       if (operation.op === "create") {
         const { input } = operation;

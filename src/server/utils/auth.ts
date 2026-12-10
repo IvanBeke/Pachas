@@ -9,6 +9,7 @@ import {
 } from "./session-token";
 import { cookieSecure } from "./env";
 import { normalizeTheme } from "../../shared/theme";
+import { nowMs } from "../../shared/dates";
 
 const SESSION_COOKIE_BASE = "pachas.sid";
 const THIRTY_DAYS_MS = 1000 * 60 * 60 * 24 * 30;
@@ -161,7 +162,7 @@ export async function createSession(
 ): Promise<string> {
   const token = randomBytes(32).toString("hex");
   const digest = sessionDigest(token);
-  const expiresAt = Date.now() + THIRTY_DAYS_MS;
+  const expiresAt = nowMs() + THIRTY_DAYS_MS;
   await db.insert(appSessions).values({
     token: digest,
     userId,
@@ -188,7 +189,7 @@ export async function revokeOtherSessions(
 }
 
 export async function purgeExpiredSessions(): Promise<void> {
-  await db.delete(appSessions).where(lte(appSessions.expiresAt, Date.now()));
+  await db.delete(appSessions).where(lte(appSessions.expiresAt, nowMs()));
 }
 
 export async function destroySession(event: H3Event): Promise<void> {
@@ -226,7 +227,7 @@ export async function getSessionUser(event: H3Event): Promise<DbUser | null> {
     .where(
       and(
         eq(appSessions.token, sessionDigest(token)),
-        gt(appSessions.expiresAt, Date.now()),
+        gt(appSessions.expiresAt, nowMs()),
       ),
     )
     .limit(1);

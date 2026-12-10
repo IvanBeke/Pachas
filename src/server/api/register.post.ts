@@ -11,6 +11,7 @@ import {
   createSession,
   selfUser,
 } from "../utils/auth";
+import { nowMs } from "../../shared/dates";
 
 function validUsername(s: unknown) {
   return typeof s === "string" && /^[a-zA-Z0-9._-]{3,32}$/.test(s);
@@ -66,7 +67,7 @@ export default defineEventHandler(async (event) => {
       name: displayName,
       passwordHash,
       role: "user",
-      createdAt: Date.now(),
+      createdAt: nowMs(),
     });
     return false;
   }, { behavior: "immediate" });

@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { dateLabel, fmt, localDateStr, todayStr, type ExpenseItem } from "../app/utils/format";
+import { describe, expect, it } from "vitest";
+import { dateLabel, fmt, type ExpenseItem } from "../app/utils/format";
+import { parseIsoDate, todayLocal, todayUtc } from "../shared/dates";
 import { itemsTotals } from "../app/utils/splits";
 
 describe("fmt", () => {
@@ -59,35 +60,36 @@ describe("itemsTotals", () => {
 });
 
 describe("dates in the user's own calendar", () => {
-  const zone = process.env.TZ;
-  afterEach(() => {
-    vi.useRealTimers();
-    if (zone === undefined) delete process.env.TZ;
-    else process.env.TZ = zone;
-  });
+  const instant = (iso: string) => Temporal.Instant.from(iso);
 
   it("formats a date as YYYY-MM-DD with zero padding", () => {
-    expect(localDateStr(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+    expect(todayLocal(instant("2026-01-05T22:59:00Z"), "Europe/Madrid")).toBe("2026-01-05");
   });
 
   it("is the local day, not the UTC day, around midnight", () => {
-    process.env.TZ = "Pacific/Auckland"; // UTC+13 in January
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-31T20:00:00Z")); // already 1 January there
-    expect(new Date().toISOString().slice(0, 10)).toBe("2026-12-31");
-    expect(todayStr()).toBe("2027-01-01");
-
-    process.env.TZ = "America/Los_Angeles"; // UTC-8 in January
-    vi.setSystemTime(new Date("2027-01-01T03:00:00Z")); // still 31 December there
-    expect(todayStr()).toBe("2026-12-31");
+    const now = instant("2026-12-31T20:00:00Z");
+    expect(todayUtc(now)).toBe("2026-12-31");
+    expect(todayLocal(now, "Pacific/Auckland")).toBe("2027-01-01"); // UTC+13
+    expect(todayLocal(instant("2027-01-01T03:00:00Z"), "America/Los_Angeles")).toBe("2026-12-31"); // UTC-8
   });
 
   it("labels today and yesterday by the local day", () => {
-    process.env.TZ = "Pacific/Auckland";
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-31T20:00:00Z"));
+    const now = instant("2026-12-31T20:00:00Z");
     const label = (key: string) => key;
-    expect(dateLabel("2027-01-01", label)).toBe("date.today");
-    expect(dateLabel("2026-12-31", label)).toBe("date.yesterday");
+    expect(dateLabel("2027-01-01", label, now, "Pacific/Auckland")).toBe("date.today");
+    expect(dateLabel("2026-12-31", label, now, "Pacific/Auckland")).toBe("date.yesterday");
+  });
+
+  it("rolls yesterday back across a year and a leap day", () => {
+    const label = (key: string) => key;
+    expect(dateLabel("2026-12-31", label, instant("2027-01-01T12:00:00Z"), "UTC")).toBe("date.yesterday");
+    expect(dateLabel("2028-02-29", label, instant("2028-03-01T12:00:00Z"), "UTC")).toBe("date.yesterday");
+  });
+
+  it("accepts only real calendar dates in canonical form", () => {
+    expect(parseIsoDate("2028-02-29")?.toString()).toBe("2028-02-29");
+    for (const bad of ["2026-02-30", "2026-13-01", "2026-1-01", "2026-01-05T10:00", "", "nope"]) {
+      expect(parseIsoDate(bad)).toBeNull();
+    }
   });
 });

@@ -118,7 +118,7 @@ describe("feedItems", () => {
     items.map((i) => (i.kind === "expense" ? i.expense.id : i.settlement.id));
 
   it("puts a payment under the day it was recorded, newest first", () => {
-    const day = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
+    const day = (iso: string) => Temporal.Instant.from(`${iso}T12:00:00Z`).epochMilliseconds;
     const items = feedItems(
       [expense("e-new", "2026-11-05", day("2026-11-05")), expense("e-old", "2026-11-01", day("2026-11-01"))],
       [settlement("s", day("2026-11-03"))],
@@ -128,7 +128,7 @@ describe("feedItems", () => {
   });
 
   it("orders items of the same day by creation time", () => {
-    const base = Date.parse("2026-11-05T08:00:00Z");
+    const base = Temporal.Instant.from("2026-11-05T08:00:00Z").epochMilliseconds;
     const items = feedItems(
       [expense("e1", "2026-11-05", base), expense("e2", "2026-11-05", base + 2000)],
       [settlement("s", base + 1000)],

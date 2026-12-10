@@ -19,10 +19,6 @@ export function budgetTabs(months: readonly string[], current: string): string[]
   return [RECAP_TAB, ...all];
 }
 
-function monthParts(month: string) {
-  const [year = 0, mon = 1] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, mon - 1, 1));
-}
 
 function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase() + text.slice(1);
@@ -30,7 +26,7 @@ function capitalize(text: string): string {
 
 function monthName(month: string, locale: string | undefined): string {
   return capitalize(
-    new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(monthParts(month)),
+    Temporal.PlainDate.from(`${month}-01`).toLocaleString(locale, { month: "long" }),
   );
 }
 

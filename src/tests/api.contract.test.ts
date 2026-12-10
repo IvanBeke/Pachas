@@ -25,7 +25,7 @@ async function login(username: string, password: string) {
  * Every account this suite registers starts with `__t`, which
  * `scripts/cleanup-test-data.mjs` matches exactly. Keep it that way.
  */
-const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+const RUN = `${Temporal.Now.instant().epochMilliseconds.toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
 
 async function register(username: string, password: string) {
   const res = await fetch(`${BASE}/api/register`, {
@@ -1405,7 +1405,7 @@ describe.skipIf(!reachable)("recurring expense generation", () => {
     });
     const gid = String(group.json.id);
     // Weekly, starting 15 days ago: three occurrences are due (0, 7, 14 days).
-    const start = new Date(Date.now() - 15 * 86_400_000).toISOString().slice(0, 10);
+    const start = Temporal.Now.plainDateISO("UTC").subtract({ days: 15 }).toString();
     const created = await api(owner.cookie, "POST", `/api/groups/${gid}/recurring`, {
       title: "Cleaning",
       amount: 30,

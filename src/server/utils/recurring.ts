@@ -12,7 +12,8 @@ import { computeSplits, roundingRing, type ExpenseItem, type SplitType } from ".
 import { fromCents, toCents } from "../../shared/money";
 import { lockGroup, writeTransaction } from "./sqlite-writes";
 import type { Recurrence } from "./recurring-input";
-import { dueOccurrences, todayUtc } from "./recurring-schedule";
+import { dueOccurrences } from "./recurring-schedule";
+import { nowMs, todayUtc } from "../../shared/dates";
 
 /**
  * Turns recurring templates into real expenses.
@@ -123,7 +124,7 @@ async function generateForTemplate(rid: string, today: string): Promise<number> 
             date,
             splitType: template.splitType,
             createdBy: template.createdBy,
-            createdAt: Date.now(),
+            createdAt: nowMs(),
             recurringId: template.id,
           })
           .onConflictDoNothing()

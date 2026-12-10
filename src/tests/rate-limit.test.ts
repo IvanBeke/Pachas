@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { nowMs } from "../shared/dates";
 import {
   clientIp,
   hit,
@@ -36,9 +37,9 @@ describe("hit", () => {
     resetRateLimits();
     for (let i = 0; i < 3; i++) hit("k", 3, 40);
     expect(hit("k", 3, 40).ok).toBe(false);
-    // Synchronous spin rather than a real sleep: the limiter reads Date.now().
-    const until = Date.now() + 60;
-    while (Date.now() < until) {
+    // Synchronous spin rather than a real sleep: the limiter reads the real clock.
+    const until = nowMs() + 60;
+    while (nowMs() < until) {
       /* wait out the window */
     }
     expect(hit("k", 3, 40).ok).toBe(true);

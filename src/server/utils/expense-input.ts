@@ -7,6 +7,7 @@ import {
   type RoundingRing,
   type SplitFailure,
 } from "../../shared/splits";
+import { parseIsoDate, todayUtc } from "../../shared/dates";
 import { MAX_AMOUNT, round2, toCents } from "../../shared/money";
 import type { ExpensePayload } from "./groups";
 import type { CategoryContext } from "./categories";
@@ -57,8 +58,7 @@ export function readCategory(value: unknown, categories: CategoryContext): strin
 /** A real calendar date in `YYYY-MM-DD` form (rejects e.g. 2024-02-31). */
 export function isDateOnly(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  return parseIsoDate(value) !== null;
 }
 
 export function isCurrencyCode(value: unknown): value is string {
@@ -238,7 +238,7 @@ export function readExpenseInput(
     amountBase,
     paidBy,
     category: readCategory(b.category, categories),
-    date: isDateOnly(b.date) ? b.date : new Date().toISOString().slice(0, 10),
+    date: isDateOnly(b.date) ? b.date : todayUtc(),
     splitType,
     splits,
     splitInput: { participants, values },

@@ -35,7 +35,7 @@ const failed = ref(false);
 const { toast, showToast } = useToast();
 
 // The current month is the default tab, so it is left out of the URL.
-const current = monthKeyOf(new Date());
+const current = monthKeyOf(Temporal.Now.plainDateISO());
 const { tab } = useRouteTabWith((value) => parseBudgetTab(value, current), current);
 const tabs = computed(() =>
   budgetTabs(months.value, current).map((id) => ({

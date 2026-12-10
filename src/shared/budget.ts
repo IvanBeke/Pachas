@@ -91,9 +91,9 @@ export function isMonthKey(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
-/** `YYYY-MM` of a `Date`, in its local calendar. */
-export function monthKeyOf(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+/** `YYYY-MM` of a calendar date or month. */
+export function monthKeyOf(date: Temporal.PlainDate | Temporal.PlainYearMonth): string {
+  return `${String(date.year).padStart(4, "0")}-${String(date.month).padStart(2, "0")}`;
 }
 
 function columnFor(columns: Map<string, BudgetColumn>, key: string): BudgetColumn {

@@ -17,13 +17,15 @@ export default defineNuxtConfig({
         watchers: {
           chokidar: { usePolling: true, interval: 1000 },
         },
-        vite: {
-          server: {
-            watch: { usePolling: true, interval: 1000 },
-          },
-        },
       }
     : {}),
+  vite: {
+    server: {
+      // The API contract tests reach the dev server by its Compose service name.
+      allowedHosts: ["pachas"],
+      ...(useDevFilePolling ? { watch: { usePolling: true, interval: 1000 } } : {}),
+    },
+  },
   i18n: {
     defaultLocale: "es",
     locales: [

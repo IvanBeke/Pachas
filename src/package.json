@@ -33,7 +33,8 @@
     "@nuxtjs/i18n": "^10.8.0",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
-    "h3": "^1.15.11"
+    "h3": "^1.15.11",
+    "temporal-polyfill": "^1.0.9"
   },
   "devDependencies": {
     "@nuxthub/core": "^0.10.15",

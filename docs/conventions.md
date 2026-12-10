@@ -35,6 +35,22 @@ behavior.
 - Group base currency is immutable once the group has expenses or budget entries
   (`holdsMoney` in `server/utils/groups.ts`).
 
+## Dates and time
+
+- Use the `Temporal` API; the legacy `Date` is not allowed anywhere (a unit test,
+  `no-legacy-date.test.ts`, fails on `new Date`, `Date.now()` and friends).
+  Node 26 has `Temporal` natively; browsers without it get `temporal-polyfill`,
+  loaded by `plugins/temporal.client.ts` before any page code.
+- Calendar dates are `YYYY-MM-DD` strings and moments are integer epoch
+  milliseconds, in the database and the API. Read the clock only through
+  `src/shared/dates.ts` (`nowMs`, `todayUtc`, `todayLocal`) and validate date
+  strings with `parseIsoDate`.
+- The server's calendar is UTC (`todayUtc`); the browser's "today" is its own
+  time zone (`todayLocal`). Functions that read the clock take an `Instant` (and
+  zone) so tests pass fixed values instead of faking global time.
+- Month and year arithmetic goes through `PlainDate.add`, which clamps to the end
+  of the month. Show dates with `toLocaleString(formatLocale)`.
+
 ## Categories
 
 - An expense or recurring template stores a category **id** (a foreign key, never a

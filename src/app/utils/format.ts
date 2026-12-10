@@ -1,4 +1,5 @@
 import { shallowRef } from "vue";
+import { nowMs, parseIsoDate, plainDateIn } from "../../shared/dates";
 import { round2 } from "../../shared/money";
 
 export const CURRENCIES = [
@@ -24,21 +25,14 @@ export function fmt(amount: number, currency: string, locale = formatLocale.valu
   }
 }
 
-/** `YYYY-MM-DD` of a moment in the browser's own calendar (not UTC), so "today" is the user's today. */
-export function localDateStr(date: Date = new Date()): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-export function todayStr(): string {
-  return localDateStr();
-}
-
 type TranslateFn = (key: string, ...args: unknown[]) => string;
 
-export function timeAgo(ts: number, t?: TranslateFn): string {
-  const s = Math.floor((Date.now() - ts) / 1000);
+function showDate(date: Temporal.PlainDate): string {
+  return date.toLocaleString(formatLocale.value);
+}
+
+export function timeAgo(ts: number, t?: TranslateFn, now = nowMs()): string {
+  const s = Math.floor((now - ts) / 1000);
   if (s < 60) return t ? t("time.justNow") : "ahora mismo";
   const m = Math.floor(s / 60);
   if (m < 60) return t ? t("time.minutesAgo", m) : `hace ${m}m`;
@@ -46,18 +40,20 @@ export function timeAgo(ts: number, t?: TranslateFn): string {
   if (h < 24) return t ? t("time.hoursAgo", h) : `hace ${h}h`;
   const d = Math.floor(h / 24);
   if (d < 7) return t ? t("time.daysAgo", d) : `hace ${d}d`;
-  return new Date(ts).toLocaleDateString();
+  return showDate(plainDateIn(Temporal.Now.timeZoneId(), Temporal.Instant.fromEpochMilliseconds(ts)));
 }
 
-export function dateLabel(iso: string, t?: TranslateFn): string {
-  const today = todayStr();
-  const yesterdayDate = new Date();
-  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  const y = localDateStr(yesterdayDate);
-  if (iso === today) return t ? t("date.today") : "Hoy";
-  if (iso === y) return t ? t("date.yesterday") : "Ayer";
-  const dt = new Date(iso + "T00:00:00");
-  return dt.toLocaleDateString();
+export function dateLabel(
+  iso: string,
+  t?: TranslateFn,
+  now?: Temporal.Instant,
+  zone: string = Temporal.Now.timeZoneId(),
+): string {
+  const today = plainDateIn(zone, now);
+  if (iso === today.toString()) return t ? t("date.today") : "Hoy";
+  if (iso === today.subtract({ days: 1 }).toString()) return t ? t("date.yesterday") : "Ayer";
+  const date = parseIsoDate(iso);
+  return date ? showDate(date) : iso;
 }
 
 export interface Expense {

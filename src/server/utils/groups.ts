@@ -32,6 +32,7 @@ import {
   suggestSimplifiedTransfers,
   type PairwiseDebt,
 } from "./settlement-ledger";
+import { nowMs } from "../../shared/dates";
 
 /*
  * Money crosses this module's boundary in decimal units and is stored as
@@ -330,7 +331,7 @@ export async function createGroup(
   memberIds: string[],
 ): Promise<PublicGroup | null> {
   const gid = randomUUID();
-  const now = Date.now();
+  const now = nowMs();
   const members = Array.from(new Set([creatorId, ...memberIds]));
   await writeTransaction(async (tx) => {
     await tx.insert(groups).values({
@@ -671,7 +672,7 @@ export async function createExpense(
       groupId: gid,
       ...expenseColumns(payload),
       createdBy: creatorId,
-      createdAt: Date.now(),
+      createdAt: nowMs(),
     });
     await insertSplits(tx, eid, payload.splits);
     if (payload.nextCursor !== group.roundingCursor) {
@@ -770,7 +771,7 @@ export async function importExpenses(
   creatorId: string,
 ): Promise<number> {
   if (!rows.length) return 0;
-  const now = Date.now();
+  const now = nowMs();
   await writeTransaction(async (tx) => {
     const { group } = await authorizeWrite(tx, gid, creatorId, "import");
     for (const row of rows) assertParticipantsAreMembers(group.memberIds, row);
@@ -890,7 +891,7 @@ export async function createSettlement(
       amount: amountCents,
       note: payload.note,
       createdBy: actorId,
-      createdAt: Date.now(),
+      createdAt: nowMs(),
     });
     if (allocations.length) {
       await tx.insert(settlementAllocations).values(
@@ -1016,7 +1017,7 @@ export async function createRecurringExpense(
       ...recurringColumns(payload),
       generatedThrough: null,
       createdBy: creatorId,
-      createdAt: Date.now(),
+      createdAt: nowMs(),
     });
   });
   return rid;

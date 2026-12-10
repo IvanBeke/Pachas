@@ -3,7 +3,6 @@ import {
   CURRENCIES,
   fmt,
   parseItems,
-  todayStr,
   translatedTitle,
   type Group,
   type Profile,
@@ -20,6 +19,7 @@ import {
   splitsToInputValues,
   type SplitType,
 } from "~/utils/splits";
+import { todayLocal } from "../../shared/dates";
 
 const { t, locale } = useI18n();
 const errorMessage = useErrorMessage();
@@ -39,7 +39,7 @@ const currency = ref(props.initial?.currency ?? props.group.baseCurrency);
 const exchangeRate = ref(props.initial?.exchangeRate ?? 1);
 const paidBy = ref(props.initial?.paidBy ?? props.me.id);
 const category = ref(props.initial?.category ?? "");
-const startDate = ref(props.initial?.startDate ?? todayStr());
+const startDate = ref(props.initial?.startDate ?? todayLocal());
 const endDate = ref(props.initial?.endDate ?? "");
 const showCur = ref(false);
 const recurrence = ref<"week" | "month" | "year">(

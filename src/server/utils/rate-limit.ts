@@ -1,4 +1,5 @@
 import { trustedProxyHops } from "./env";
+import { nowMs } from "../../shared/dates";
 
 /**
  * Fixed-window rate limiter, in process memory.
@@ -37,7 +38,7 @@ function sweep(now: number): void {
   }
 }
 
-let lastSweep = Date.now();
+let lastSweep = nowMs();
 
 function sweepIfDue(now: number): void {
   if (now - lastSweep < 1000 && windows.size < MAX_KEYS) return;
@@ -59,7 +60,7 @@ const ALLOW: RateLimitResult = { ok: true, retryAfter: 0 };
  * successful attempt doesn't count against the limit.
  */
 export function peek(key: string, limit: number): RateLimitResult {
-  const now = Date.now();
+  const now = nowMs();
   sweepIfDue(now);
   const w = windows.get(key);
   if (!w || w.resetAt <= now) return ALLOW;
@@ -74,7 +75,7 @@ export function peek(key: string, limit: number): RateLimitResult {
  * nor rotating usernames alone gets an attacker more attempts.
  */
 export function hit(key: string, limit: number, windowMs: number): RateLimitResult {
-  const now = Date.now();
+  const now = nowMs();
   sweepIfDue(now);
 
   const existing = windows.get(key);
@@ -126,5 +127,5 @@ export function clientIp(
 /** Test seam: drops all recorded state. */
 export function resetRateLimits(): void {
   windows.clear();
-  lastSweep = Date.now();
+  lastSweep = nowMs();
 }

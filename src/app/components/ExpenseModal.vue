@@ -2,7 +2,6 @@
 import {
   CURRENCIES,
   fmt,
-  todayStr,
   translatedTitle,
   type ItemsData,
   type Group,
@@ -21,6 +20,7 @@ import {
   type SplitType,
 } from "~/utils/splits";
 import ItemsModal from "~/components/ItemsModal.vue";
+import { todayLocal } from "../../shared/dates";
 
 const { t, locale } = useI18n();
 const errorMessage = useErrorMessage();
@@ -59,13 +59,13 @@ const category = ref("");
 const { onTitleInput, markCategoryTouched } = useFormCategory(category);
 const titleInput = ref<HTMLInputElement | null>(null);
 useAutofocus(titleInput);
-const date = ref(todayStr());
+const date = ref(todayLocal());
 
 
 const splitType = ref<SplitType>("equal");
 const isRecurring = ref(false);
 const recurrence = ref<"week" | "month" | "year">("month");
-const startDate = ref(todayStr());
+const startDate = ref(todayLocal());
 const endDate = ref("");
 const participants = ref<string[]>([...(props.group.memberIds || [])]);
 const splitValues = ref<Record<string, number>>({});
