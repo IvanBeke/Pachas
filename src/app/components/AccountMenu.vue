@@ -10,11 +10,11 @@ const { logout } = useAuth();
 
 <template>
   <div class="me-chip">
-    <button
+    <NuxtLink
       class="profile-link"
+      to="/profile"
       :aria-label="t('profile.title')"
       :title="t('profile.title')"
-      @click="navigateTo('/profile')"
     >
       <div
         class="avatar"
@@ -32,15 +32,15 @@ const { logout } = useAuth();
         {{ (props.user.name || "Y").trim().charAt(0).toUpperCase() }}
       </div>
       <span class="phone-sr-only">{{ props.user.name || props.user.username }}</span>
-    </button>
-    <button
+    </NuxtLink>
+    <NuxtLink
       v-if="props.user.role === 'admin' && !props.hideAdmin"
       class="btn btn-sm"
       style="margin-left: 2px"
-      @click="navigateTo('/admin')"
+      to="/admin"
     >
       {{ t("common.admin") }}
-    </button>
+    </NuxtLink>
     <button class="btn btn-ghost btn-sm" style="margin-left: 2px" @click="logout">
       {{ t("common.logOut") }}
     </button>

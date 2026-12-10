@@ -3,7 +3,10 @@ import { useAuth } from "~/composables/useAuth";
 
 const { t } = useI18n();
 const { pending, fetchMe, login, register } = useAuth();
-const mode = ref<"login" | "register">("login");
+const route = useRoute();
+const mode = computed<"login" | "register">(() =>
+  route.query.mode === "register" ? "register" : "login",
+);
 usePageTitle(() => [mode.value === "login" ? t("auth.login") : t("auth.createAccountButton")]);
 const username = ref("");
 const displayName = ref("");
@@ -113,10 +116,13 @@ async function submit() {
       <div class="auth-switch">
         <template v-if="mode === 'login'">
           {{ t("auth.newHere") }}
-          <a @click="mode = 'register'">{{ t("auth.createAccountLink") }}</a>
+          <NuxtLink :to="{ path: '/login', query: { mode: 'register' } }">{{
+            t("auth.createAccountLink")
+          }}</NuxtLink>
         </template>
         <template v-else>
-          {{ t("auth.alreadyHave") }} <a @click="mode = 'login'">{{ t("auth.loginLink") }}</a>
+          {{ t("auth.alreadyHave") }}
+          <NuxtLink to="/login">{{ t("auth.loginLink") }}</NuxtLink>
         </template>
       </div>
     </div>

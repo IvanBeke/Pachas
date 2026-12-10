@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { INCOME_COLUMN, type BudgetRecapRow } from "../../../shared/budget";
+import type { RouteLocationRaw } from "vue-router";
 import { fmt, translatedTitle, type Category } from "~/utils/format";
 import { balanceClass, monthTabLabel } from "~/utils/budget";
 
@@ -7,11 +8,15 @@ const props = defineProps<{
   rows: BudgetRecapRow[];
   categories: Category[];
   currency: string;
+  monthTo: (month: string) => RouteLocationRaw;
 }>();
 
-// Clicking a row opens that month's sheet. Easy to drop: this emit, the
-// `@click` on `.line` and the hover/cursor styles below.
-const emit = defineEmits<{ select: [month: string] }>();
+// The month label is a real link. Clicking anywhere else on the row opens the
+// month too; clicks on the link itself are left to the link.
+function onRowClick(event: MouseEvent, month: string) {
+  if ((event.target as HTMLElement).closest("a")) return;
+  void navigateTo(props.monthTo(month));
+}
 
 const { t, locale } = useI18n();
 
@@ -62,8 +67,10 @@ const lines = computed<Line[]>(() =>
       </tr>
     </thead>
     <tbody>
-      <tr v-for="line in lines" :key="line.month" class="line" @click="emit('select', line.month)">
-        <th class="sticky-month">{{ line.label }}</th>
+      <tr v-for="line in lines" :key="line.month" class="line" @click="onRowClick($event, line.month)">
+        <th class="sticky-month">
+          <NuxtLink class="row-link" :to="monthTo(line.month)">{{ line.label }}</NuxtLink>
+        </th>
         <td>{{ line.income }}</td>
         <td v-for="(value, index) in line.categories" :key="index">{{ value }}</td>
         <td class="strong">{{ line.expenses }}</td>
@@ -90,6 +97,9 @@ tbody td {
 }
 .line {
   cursor: pointer;
+}
+.row-link {
+  color: inherit;
 }
 .line:hover td,
 .line:hover th {

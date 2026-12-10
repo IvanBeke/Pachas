@@ -87,9 +87,9 @@ onMounted(async () => {
 <template>
   <div>
     <div class="topbar">
-      <button class="back-btn" @click="navigateTo('/')">
+      <NuxtLink class="back-btn" to="/">
         ‹ {{ t("common.groups") }}
-      </button>
+      </NuxtLink>
       <div class="spacer"></div>
       <AccountMenu v-if="user" :user="user" />
     </div>

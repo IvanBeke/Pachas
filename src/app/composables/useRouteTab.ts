@@ -18,8 +18,10 @@ export function useRouteTabWith<T extends string>(parse: (value: unknown) => T, 
     },
   });
   const isDefault = computed(() => tab.value === defaultTab);
+  /** The location of a tab, for a link. The default tab links to the bare path. */
+  const tabTo = (value: T) => ({ query: tabQuery(route.query, value, defaultTab) });
 
-  return { tab, isDefault };
+  return { tab, isDefault, tabTo };
 }
 
 /** A page with a fixed list of tabs; the first one is the default. */

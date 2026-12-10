@@ -188,9 +188,9 @@ onMounted(async () => {
 <template>
   <div>
     <div class="topbar">
-      <button class="back-btn" @click="navigateTo(`/g/${gid}`)">
+      <NuxtLink class="back-btn" :to="`/g/${gid}`">
         ‹ {{ t("groupEdit.back") }}
-      </button>
+      </NuxtLink>
       <div class="spacer"></div>
     </div>
 

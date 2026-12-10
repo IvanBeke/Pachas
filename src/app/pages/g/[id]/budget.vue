@@ -36,7 +36,7 @@ const { toast, showToast } = useToast();
 
 // The current month is the default tab, so it is left out of the URL.
 const current = monthKeyOf(Temporal.Now.plainDateISO());
-const { tab } = useRouteTabWith((value) => parseBudgetTab(value, current), current);
+const { tab, tabTo } = useRouteTabWith((value) => parseBudgetTab(value, current), current);
 const tabs = computed(() =>
   budgetTabs(months.value, current).map((id) => ({
     id,
@@ -140,9 +140,9 @@ onMounted(async () => {
 <template>
   <div class="budget">
     <div class="budget-bar">
-      <button class="back-btn" @click="navigateTo(`/g/${gid}`)">
+      <NuxtLink class="back-btn" :to="`/g/${gid}`">
         ‹ {{ group ? `${group.emoji || "🧾"} ${group.name}` : t("common.groups") }}
-      </button>
+      </NuxtLink>
       <span class="budget-title">{{ t("budget.title") }}</span>
       <dl v-if="summary" class="summary">
         <div>
@@ -176,7 +176,7 @@ onMounted(async () => {
           :rows="recap"
           :categories="categories"
           :currency="group.baseCurrency"
-          @select="tab = $event"
+          :month-to="tabTo"
         />
         <BudgetGrid
           v-else-if="shownSheet"
@@ -195,15 +195,15 @@ onMounted(async () => {
     </div>
 
     <nav class="budget-tabs" :aria-label="t('budget.sheets')">
-      <button
+      <NuxtLink
         v-for="item in tabs"
         :key="item.id"
         class="sheet-tab"
         :class="{ active: item.id === tab }"
-        @click="tab = item.id"
+        :to="tabTo(item.id)"
       >
         {{ item.label }}
-      </button>
+      </NuxtLink>
     </nav>
     <ExpenseModal
       v-if="editingExpense && group && user"

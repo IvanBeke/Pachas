@@ -26,7 +26,7 @@ const { group, expenses, settlements, balances, transfers, loading, reload } =
   useGroupDetail(gid);
 const { load: loadCategories } = useCategories();
 
-const { tab, isDefault } = useRouteTab(["expenses", "balances", "activity", "recurring"]);
+const { tab, isDefault, tabTo } = useRouteTab(["expenses", "balances", "activity", "recurring"]);
 const tabLabels = computed(() => ({
   expenses: t("group.expenses"),
   balances: t("group.balances"),
@@ -155,7 +155,7 @@ onMounted(async () => {
 <template>
   <div>
     <div class="topbar">
-      <button class="back-btn" @click="navigateTo('/')">‹ {{ t("common.groups") }}</button>
+      <NuxtLink class="back-btn" to="/">‹ {{ t("common.groups") }}</NuxtLink>
       <div class="spacer"></div>
       <AccountMenu v-if="user" :user="user" />
     </div>
@@ -184,12 +184,12 @@ onMounted(async () => {
             <button v-if="isGroupElevated" class="btn btn-sm" @click="showAddMember = true">
               {{ t("group.addPerson") }}
             </button>
-            <button class="btn btn-sm" @click="navigateTo(`/g/${gid}/budget`)">
+            <NuxtLink class="btn btn-sm" :to="`/g/${gid}/budget`">
               {{ t("budget.title") }}
-            </button>
-            <button class="btn btn-sm" @click="navigateTo(`/g/${gid}/edit`)">
+            </NuxtLink>
+            <NuxtLink class="btn btn-sm" :to="`/g/${gid}/edit`">
               {{ t("groupEdit.editGroup") }}
-            </button>
+            </NuxtLink>
             <span style="flex: 1"></span>
             <span style="font-size: 12px; color: var(--ink-faint)">{{
               group.baseCurrency
@@ -198,34 +198,15 @@ onMounted(async () => {
         </div>
 
         <div class="tabs">
-          <button
+          <NuxtLink
+            v-for="id in ['expenses', 'balances', 'activity', 'recurring'] as const"
+            :key="id"
             class="tab"
-            :class="{ active: tab === 'expenses' }"
-            @click="tab = 'expenses'"
+            :class="{ active: tab === id }"
+            :to="tabTo(id)"
           >
-            {{ t("group.expenses") }}
-          </button>
-          <button
-            class="tab"
-            :class="{ active: tab === 'balances' }"
-            @click="tab = 'balances'"
-          >
-            {{ t("group.balances") }}
-          </button>
-          <button
-            class="tab"
-            :class="{ active: tab === 'activity' }"
-            @click="tab = 'activity'"
-          >
-            {{ t("group.activity") }}
-          </button>
-          <button
-            class="tab"
-            :class="{ active: tab === 'recurring' }"
-            @click="tab = 'recurring'"
-          >
-            {{ t("group.recurring") }}
-          </button>
+            {{ tabLabels[id] }}
+          </NuxtLink>
         </div>
 
         <div class="group-layout" :class="{ 'has-aside': tab === 'expenses' }">

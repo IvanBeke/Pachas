@@ -56,11 +56,17 @@ const items = computed<Item[]>(() =>
             {{ timeAgo(it.ts, t) }}
             <template v-if="it.data.createdBy === me.id">
               ·
-              <a class="delete-link" @click="emit('deleteSettlement', it.data.id)">{{
-                confirmDelete === "s:" + it.data.id
-                  ? t("group.confirmDeleteLink")
-                  : t("group.delete")
-              }}</a>
+              <button
+                type="button"
+                class="delete-link"
+                @click="emit('deleteSettlement', it.data.id)"
+              >
+                {{
+                  confirmDelete === "s:" + it.data.id
+                    ? t("group.confirmDeleteLink")
+                    : t("group.delete")
+                }}
+              </button>
             </template>
           </div>
         </template>
@@ -71,6 +77,10 @@ const items = computed<Item[]>(() =>
 
 <style scoped>
 .delete-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
   color: var(--negative);
   cursor: pointer;
 }

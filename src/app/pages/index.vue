@@ -56,12 +56,7 @@ onMounted(async () => {
       </div>
       <div v-else>
         <div class="section-label">{{ t("groups.title") }}</div>
-        <div
-          v-for="g in groups"
-          :key="g.id"
-          class="group-card"
-          @click="navigateTo(`/g/${g.id}`)"
-        >
+        <NuxtLink v-for="g in groups" :key="g.id" class="group-card" :to="`/g/${g.id}`">
           <div class="group-emoji">{{ g.emoji || "🧾" }}</div>
           <div class="group-info">
             <div class="name">{{ g.name }}</div>
@@ -88,7 +83,7 @@ onMounted(async () => {
               &nbsp;{{ t("groups.members", (g.memberIds || []).length) }}
             </div>
           </div>
-        </div>
+        </NuxtLink>
       </div>
     </main>
     <div class="fab-bar">

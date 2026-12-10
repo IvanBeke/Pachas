@@ -7,7 +7,7 @@ import TitleLinksTab from "~/components/admin/TitleLinksTab.vue";
 const { t } = useI18n();
 
 const { fetchMe } = useAuth();
-const { tab, isDefault } = useRouteTab(["overview", "categories", "links"]);
+const { tab, isDefault, tabTo } = useRouteTab(["overview", "categories", "links"]);
 const tabLabels = computed(() => ({
   overview: t("admin.overview"),
   categories: t("admin.categories"),
@@ -35,33 +35,21 @@ onMounted(async () => {
 <template>
   <div>
     <div class="topbar">
-      <button class="back-btn" @click="navigateTo('/')">‹ {{ t("common.groups") }}</button>
+      <NuxtLink class="back-btn" to="/">‹ {{ t("common.groups") }}</NuxtLink>
       <div class="brand"><span class="mark">P</span>{{ t("common.admin") }}</div>
       <div class="spacer"></div>
     </div>
     <main>
       <div class="tabs">
-        <button
+        <NuxtLink
+          v-for="id in ['overview', 'categories', 'links'] as const"
+          :key="id"
           class="tab"
-          :class="{ active: tab === 'overview' }"
-          @click="tab = 'overview'"
+          :class="{ active: tab === id }"
+          :to="tabTo(id)"
         >
-          {{ t("admin.overview") }}
-        </button>
-        <button
-          class="tab"
-          :class="{ active: tab === 'categories' }"
-          @click="tab = 'categories'"
-        >
-          {{ t("admin.categories") }}
-        </button>
-        <button
-          class="tab"
-          :class="{ active: tab === 'links' }"
-          @click="tab = 'links'"
-        >
-          {{ t("admin.titleLinks") }}
-        </button>
+          {{ tabLabels[id] }}
+        </NuxtLink>
       </div>
 
       <template v-if="ready">

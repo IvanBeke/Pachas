@@ -77,6 +77,10 @@
 
   .back-btn{ background:none; border:none; color:var(--ink); font-size:15px; display:flex; align-items:center; gap:4px; padding:4px 2px; cursor:pointer; font-family:var(--sans); }
   .back-btn:active{ opacity:0.6; }
+  /* Links that look like buttons, tabs or cards. */
+  a.btn, a.back-btn, a.profile-link, a.tab, a.sheet-tab, a.group-card, a.row-link{ text-decoration:none; }
+  a.btn{ display:inline-block; text-align:center; line-height:normal; }
+  a.group-card{ color:inherit; }
 
   /* ---------- generic ---------- */
   button{ font-family:var(--sans); }
