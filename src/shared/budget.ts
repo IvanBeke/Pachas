@@ -19,6 +19,8 @@ export interface BudgetItem {
   /** `INCOME_COLUMN` or a category id. */
   column: string;
   cents: number;
+  /** Belongs to a recurring rule. */
+  recurring: boolean;
 }
 
 /*
@@ -32,6 +34,7 @@ interface BudgetCell {
   id: string;
   title: string;
   amount: number;
+  recurring: boolean;
 }
 
 interface BudgetColumn {
@@ -59,6 +62,18 @@ export interface BudgetRecapRow {
 
 export type BudgetKind = "income" | "expense";
 
+/** A manual income or expense that repeats every month, as the API returns it. */
+export interface BudgetRule {
+  id: string;
+  kind: BudgetKind;
+  /** Category id; null for an income. */
+  category: string | null;
+  title: string;
+  amount: number;
+  /** The month of the entry it was made from (`YYYY-MM`). */
+  startMonth: string;
+}
+
 /** The column an entry belongs to: the income column, or its category id. */
 export function columnOf(kind: BudgetKind, category: number | string | null): string {
   return kind === "income" ? INCOME_COLUMN : String(category);
@@ -79,9 +94,14 @@ export type BudgetBatchOp =
       month: string;
       amount: number;
       title?: string;
+      /** Also make it repeat every month, from this month on. */
+      recurring?: boolean;
     }
-  /** A title left out keeps the entry's title. */
-  | { op: "update"; id: string; amount: number; title?: string }
+  /**
+   * A title left out keeps the entry's title. `recurring` makes the entry repeat
+   * every month from its month on (one that already does is left as it is).
+   */
+  | { op: "update"; id: string; amount: number; title?: string; recurring?: boolean }
   | { op: "delete"; id: string };
 
 /** The most changes one batch may carry. */
@@ -124,6 +144,7 @@ export function buildSheet(
       id: item.id,
       title: item.title,
       amount: item.cents,
+      recurring: item.recurring,
     });
     column.total += item.cents;
   }

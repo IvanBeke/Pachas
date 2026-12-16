@@ -278,6 +278,41 @@ export const recurringExpenses = sqliteTable(
 );
 
 /**
+ * A manual income or expense that repeats every month. Each month it owes, the
+ * generator (`server/utils/budget-rules.ts`) adds an ordinary `budget_entries`
+ * row linked by `rule_id`, so editing a rule only changes the entries created
+ * after it, and editing one of those entries never changes the rule.
+ * `generated_through` is the last month handled; `start_month` is the month of
+ * the entry it was made from.
+ */
+export const budgetRules = sqliteTable(
+  "budget_rules",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["income", "expense"] }).notNull(),
+    /** Null for income, required for an expense. */
+    category: integer("category").references(() => categories.id, { onDelete: "restrict" }),
+    title: text("title").notNull().default(""),
+    amount: integer("amount").notNull(),
+    startMonth: text("start_month").notNull(),
+    generatedThrough: text("generated_through").notNull(),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    index("idx_budget_rules_group").on(t.groupId),
+    index("idx_budget_rules_category").on(t.category),
+    index("idx_budget_rules_created_by").on(t.createdBy),
+    index("idx_budget_rules_generated_through").on(t.generatedThrough),
+  ],
+);
+
+/**
  * Manual incomes and extra expenses shown on the group's budget sheets. They
  * are independent from split expenses: they never touch balances. `amount` is
  * integer cents in the group's base currency; `month` is `YYYY-MM`.
@@ -295,6 +330,8 @@ export const budgetEntries = sqliteTable(
     month: text("month").notNull(),
     title: text("title").notNull().default(""),
     amount: integer("amount").notNull(),
+    /** Set on entries generated from (or turned into) a recurring rule. */
+    ruleId: text("rule_id").references(() => budgetRules.id, { onDelete: "set null" }),
     createdBy: text("created_by")
       .notNull()
       .references(() => users.id),
@@ -304,6 +341,9 @@ export const budgetEntries = sqliteTable(
     index("idx_budget_entries_group_month").on(t.groupId, t.month),
     index("idx_budget_entries_category").on(t.category),
     index("idx_budget_entries_created_by").on(t.createdBy),
+    uniqueIndex("idx_budget_entries_rule_month")
+      .on(t.ruleId, t.month)
+      .where(sql.raw(`"rule_id" IS NOT NULL`)),
   ],
 );
 

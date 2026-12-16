@@ -1,9 +1,10 @@
 import { initializeRuntimeDb } from "../utils/client";
 import { generateRecurringExpenses } from "../utils/recurring";
+import { generateBudgetRules } from "../utils/budget-rules";
 
 const INTERVAL_MS = 60 * 60_000;
 
-/** Creates due recurring expenses at startup and then hourly. */
+/** Creates due recurring expenses and budget entries at startup and then hourly. */
 export default defineNitroPlugin((nitroApp) => {
   let running = false;
   const run = async () => {
@@ -13,6 +14,8 @@ export default defineNitroPlugin((nitroApp) => {
       await initializeRuntimeDb();
       const created = await generateRecurringExpenses();
       if (created) console.log(`[pachas] generated ${created} recurring expense(s)`);
+      const entries = await generateBudgetRules();
+      if (entries) console.log(`[pachas] generated ${entries} recurring budget entries`);
     } catch (error) {
       console.error("[pachas] recurring expense generation failed", error);
     } finally {

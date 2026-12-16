@@ -127,14 +127,25 @@ function focusTable() {
   void nextTick(() => table.value?.focus({ preventScroll: true }));
 }
 
-/** Saves an amount into a cell: updates its entry, or adds one in its column. */
-function saveCell(target: GridCell, amount: number, title?: string) {
+/**
+ * Saves an amount into a cell: updates its entry, or adds one in its column.
+ * `recurring` makes the entry repeat every month.
+ */
+function saveCell(target: GridCell, amount: number, title?: string, recurring = false) {
   if (target.id) {
-    emit("batch", [{ op: "update", id: target.id, amount, ...(title !== undefined && { title }) }]);
+    emit("batch", [
+      {
+        op: "update",
+        id: target.id,
+        amount,
+        ...(title !== undefined && { title }),
+        ...(recurring && { recurring }),
+      },
+    ]);
     return;
   }
   pending.value = { ...pending.value, [target.key]: [...(pending.value[target.key] ?? []), amount] };
-  emit("batch", [createOp(target.key, props.sheet.month, amount, title)]);
+  emit("batch", [createOp(target.key, props.sheet.month, amount, title, recurring)]);
 }
 
 function isPopup(cell: GridCell): boolean {
@@ -151,12 +162,14 @@ function isInline(cell: GridCell): boolean {
 
 const draftAmount = ref("");
 const draftTitle = ref("");
+const draftRecurring = ref(false);
 const amountInput = ref<HTMLInputElement[] | HTMLInputElement | null>(null);
 
 async function startPopup(cell: GridCell) {
   edit.value = { mode: "popup", cell };
   draftAmount.value = cell.amount === null ? "" : String(cell.amount).replace(".", ",");
   draftTitle.value = cell.title;
+  draftRecurring.value = false;
   await nextTick();
   const el = Array.isArray(amountInput.value) ? amountInput.value[0] : amountInput.value;
   el?.focus({ preventScroll: true });
@@ -196,7 +209,7 @@ function save() {
     return;
   }
   edit.value = null;
-  saveCell(current.cell, amount, draftTitle.value.trim());
+  saveCell(current.cell, amount, draftTitle.value.trim(), draftRecurring.value);
   focusTable();
 }
 
@@ -399,6 +412,13 @@ watch(
           @mouseenter="selection.enterCell(cell)"
           @contextmenu="onContextMenu($event, cell)"
         >
+          <span
+            v-if="cell.recurring"
+            class="repeat-mark"
+            role="img"
+            :aria-label="t('budget.recurring')"
+            >↻</span
+          >
           <span v-if="cell.amount !== null" :class="{ hidden: isInline(cell) }">{{
             fmt(cell.amount, currency)
           }}</span>
@@ -439,6 +459,11 @@ watch(
                 autocomplete="off"
               />
             </label>
+            <label v-if="!cell.recurring" class="check">
+              <input v-model="draftRecurring" type="checkbox" />
+              {{ t("budget.repeatMonthly") }}
+            </label>
+            <p v-else class="hint">{{ t("budget.repeatNote") }}</p>
             <div class="editor-actions">
               <button v-if="cell.id" class="btn btn-sm btn-danger" @click="remove">
                 {{ t("budget.delete") }}
@@ -529,7 +554,11 @@ thead .rownum {
   top: 100%;
   left: 0;
   z-index: 6;
+  /* As wide as its content, up to a limit; longer text wraps inside instead of spilling out. */
   width: max-content;
+  max-width: min(24em, 92vw);
+  /* The table cell it sits in does not wrap, and that is inherited. */
+  white-space: normal;
   display: flex;
   flex-direction: column;
   gap: 0.6em;
@@ -555,13 +584,32 @@ thead .rownum {
   font-size: 0.9em;
   color: var(--ink-soft);
 }
-.editor input {
+.editor input:not([type="checkbox"]) {
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   background: var(--bg);
   color: var(--ink);
   font: inherit;
   padding: 0.35em 0.6em;
+}
+.editor .check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5em;
+}
+.editor .hint {
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--ink-faint);
+}
+.repeat-mark {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-style: normal;
+  color: var(--ink-faint);
 }
 .editor-actions {
   display: flex;

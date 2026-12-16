@@ -33,8 +33,9 @@ decimal units; `src/server/utils/groups.ts` converts at the database boundary.
 Everything has two decimals: what people type (amounts, item prices, exact
 splits) and what the server derives (the base-currency amount, shares, balances,
 settlements). A converted total is rounded to the cent (10 USD × 0.9213 = 9.21 €).
-A group's base currency is fixed once it has expenses or budget entries, because
-each expense stores a base-currency amount and a budget entry is bare cents in it.
+A group's base currency is fixed once it has expenses, budget entries or recurring
+entries, because each expense stores a base-currency amount and a budget entry or
+rule is bare cents in it.
 
 Shares are whole cents: 10 ÷ 3 = 3.34 / 3.33 / 3.33 and 10.01 ÷ 2 = 5.01 / 5.00.
 Leftover cents go to the largest remainders (so 8.867 rounds up and 8.893 down),
@@ -141,6 +142,21 @@ touch balances. They are in the group's base currency, in cents, and keyed by a
 `deleteCategoryMigrating` like expenses), an income has none. Any member can
 add, edit or delete any entry.
 
+A manual entry can **repeat every month**. Ticking "Repeat every month" in an entry's
+popup (or sending `recurring: true` with its batch operation) creates a rule
+(`budget_rules`: kind, category, title, amount, start month, `generated_through`)
+and links the entry to it. The rule then owes one ordinary `budget_entries` row for
+every later month, up to the current one: ticking an entry in a past month fills in
+every month since, with no limit on how far back. `server/utils/budget-rules.ts`
+creates the entries that came due at startup and hourly (inside `plugins/recurring.ts`,
+months counted in UTC like the group's recurring expenses), with a unique index on
+`(rule_id, month)` so a repeated run adds nothing. Entries and rule stay apart: editing
+or deleting a generated entry never reaches the rule, and a deleted one is not brought
+back; editing a rule only changes the entries created after it; removing a rule keeps
+every entry (`rule_id` is cleared). The "Recurring" button next to the balance opens
+`BudgetRulesModal.vue`, where members change a rule's title, category and amount or
+remove it (two clicks), and entries that belong to a rule show a ↻.
+
 The grid (`BudgetGrid.vue`, with `useGridSelection` for selection and navigation and
 `useGridRangeActions` for delete, copy, cut and paste; their logic that needs no DOM
 lives in `app/utils/budget-grid.ts`, `budget-clipboard.ts` and `budget-amount.ts`)
@@ -205,7 +221,7 @@ All routes are under `/api`. Everything except `health`, `config`, `login`,
 - Members: `POST /groups/:gid/members`; `PATCH|DELETE /groups/:gid/members/:uid`
   (role change, removal or leaving).
 - Expenses: `GET|POST /groups/:gid/expenses`;
-  `PATCH|DELETE /groups/:gid/expenses/:eid`.
+  `GET|PATCH|DELETE /groups/:gid/expenses/:eid`.
 - Settlements: `GET|POST /groups/:gid/settlements`;
   `GET /groups/:gid/settlements/plan`; `DELETE /groups/:gid/settlements/:sid`.
 - Recurring: `GET|POST /groups/:gid/recurring`;
@@ -216,7 +232,10 @@ All routes are under `/api`. Everything except `health`, `config`, `login`,
   with `?month=YYYY-MM`), `GET /groups/:gid/budget/recap`;
   `POST /groups/:gid/budget-entries/batch` (up to 100 creates, updates and deletes,
   applied together or not at all, answering with the ids it created). It is the
-  only write route: every edit, paste, cut and delete in the grid goes through it.
+  only write route for entries: every edit, paste, cut and delete in the grid goes
+  through it, and its `recurring` option starts a rule),
+  `GET /groups/:gid/budget-rules`, `PATCH|DELETE /groups/:gid/budget-rules/:rid`
+  (the recurring rules; editing and removing them).
 
 ## Settlement and import details
 

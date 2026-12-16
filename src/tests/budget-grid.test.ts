@@ -78,17 +78,42 @@ describe("createOp", () => {
   });
 });
 
+describe("createOp with a recurring entry", () => {
+  it("asks for a rule only when told to", () => {
+    expect(createOp("income", "2026-12", 5, "Salary", true)).toEqual({
+      op: "create",
+      kind: "income",
+      month: "2026-12",
+      amount: 5,
+      title: "Salary",
+      recurring: true,
+    });
+    expect(createOp("income", "2026-12", 5, "Salary", false)).not.toHaveProperty("recurring");
+  });
+});
+
 describe("gridCells", () => {
-  const manual = (id: string, amount: number) => ({ id, title: id, amount, source: "manual" as const });
+  const manual = (id: string, amount: number, recurring = false) => ({
+    id,
+    title: id,
+    amount,
+    source: "manual" as const,
+    recurring,
+  });
   const columns = [
     { key: "income", cells: [manual("i1", 10), manual("i2", 20)] },
-    { key: "7", cells: [{ id: "e1", title: "Rent", amount: 700, source: "expense" as const }] },
+    { key: "7", cells: [{ id: "e1", title: "Rent", amount: 700, source: "expense" as const, recurring: false }] },
     { key: "8", cells: [] },
   ];
 
   it("has as many rows as the fullest column plus one", () => {
     expect(gridCells(columns)).toHaveLength(3);
     expect(gridCells([{ key: "income", cells: [] }])).toHaveLength(1);
+  });
+
+  it("tells which cells belong to a recurring rule", () => {
+    const rows = gridCells([{ key: "income", cells: [manual("a", 1), manual("b", 2, true)] }]);
+    expect(rows.map((row) => row[0]!.recurring)).toEqual([false, true, false]);
   });
 
   it("lets an entry be typed only in the cell after the last one of each column", () => {

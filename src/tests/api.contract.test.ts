@@ -1634,3 +1634,123 @@ describe.skipIf(!reachable)("group budget", () => {
     expect((await api("", "GET", `/api/groups/${gid}/budget/recap`)).status).toBe(401);
   });
 });
+
+describe.skipIf(!reachable)("recurring budget entries", () => {
+  type Rule = { id: string; kind: string; category: string | null; title: string; amount: number; startMonth: string };
+  type SheetCell = { id: string; title: string; amount: number; recurring: boolean };
+  type SheetBody = { columns: { key: string; cells: SheetCell[] }[] };
+
+  // A month well in the past, so "up to the current month" never depends on today's date.
+  const START = "2026-01";
+
+  it("makes an entry repeat, and keeps the rule and its entries apart", async () => {
+    const owner = await register(`__to${RUN}rco`, "budget-pass-123");
+    const member = await register(`__tm${RUN}rcm`, "budget-pass-123");
+    const group = await api(owner.cookie, "POST", "/api/groups", {
+      name: `${GROUP_NAME}budget-rules`,
+      baseCurrency: "EUR",
+      memberIds: [member.me.id],
+    });
+    const gid = String(group.json.id);
+    const category = String(((await api(owner.cookie, "GET", "/api/categories")).json as unknown as { id: number }[])[0]?.id);
+    const batch = (cookie: string, operations: unknown) =>
+      api(cookie, "POST", `/api/groups/${gid}/budget-entries/batch`, { operations });
+    const rules = async (cookie = owner.cookie) =>
+      ((await api(cookie, "GET", `/api/groups/${gid}/budget-rules`)).json as unknown as { rules: Rule[] }).rules;
+    const sheet = async (month: string) =>
+      (await api(owner.cookie, "GET", `/api/groups/${gid}/budget?month=${month}`)).json.sheet as SheetBody;
+
+    expect(await rules()).toEqual([]);
+    const created = await batch(owner.cookie, [
+      { op: "create", kind: "expense", category, month: START, amount: 50, title: "Gym", recurring: true },
+    ]);
+    expect(created.status).toBe(200);
+    const [rule] = await rules(member.cookie);
+    expect(rule).toMatchObject({ kind: "expense", category, title: "Gym", amount: 50, startMonth: START });
+
+    // Every month after the entry's, up to now, has its own entry, marked as recurring.
+    const months = ((await api(owner.cookie, "GET", `/api/groups/${gid}/budget`)).json as unknown as { months: string[] }).months;
+    expect(months).toContain(START);
+    expect(months.length).toBeGreaterThan(1);
+    const cellIn = async (month: string) => (await sheet(month)).columns.find((c) => c.key === category)!.cells[0]!;
+    expect(await cellIn(START)).toMatchObject({ amount: 50, title: "Gym", recurring: true });
+    const second = months.slice().sort()[1]!;
+    const secondCell = await cellIn(second);
+    expect(secondCell).toMatchObject({ amount: 50, recurring: true });
+
+    // Editing an entry in its cell does not change the rule.
+    expect((await batch(member.cookie, [{ op: "update", id: secondCell.id, amount: 99, title: "Gym, once" }])).status).toBe(200);
+    expect(await cellIn(second)).toMatchObject({ amount: 99, title: "Gym, once", recurring: true });
+    expect((await rules())[0]).toMatchObject({ title: "Gym", amount: 50 });
+
+    // Editing the rule changes neither entry already made.
+    const edit = await api(member.cookie, "PATCH", `/api/groups/${gid}/budget-rules/${rule!.id}`, { title: "  Pool ", amount: 70.504 });
+    expect(edit.status).toBe(200);
+    // It answers with the rule as saved: the title trimmed, the amount rounded to the cent.
+    expect(edit.json.rule).toMatchObject({ id: rule!.id, title: "Pool", amount: 70.5 });
+    expect((await rules())[0]).toMatchObject({ title: "Pool", amount: 70.5 });
+    expect(await cellIn(START)).toMatchObject({ amount: 50, title: "Gym" });
+    expect(await cellIn(second)).toMatchObject({ amount: 99, title: "Gym, once" });
+
+    // Removing the rule keeps the entries, which stop being marked.
+    expect((await api(member.cookie, "DELETE", `/api/groups/${gid}/budget-rules/${rule!.id}`)).status).toBe(200);
+    expect(await rules()).toEqual([]);
+    expect(await cellIn(START)).toMatchObject({ amount: 50, recurring: false });
+    expect((await api(member.cookie, "DELETE", `/api/groups/${gid}/budget-rules/${rule!.id}`)).status).toBe(404);
+  });
+
+  it("turns an existing entry into a recurring one, once", async () => {
+    const owner = await register(`__to${RUN}rco2`, "budget-pass-123");
+    const group = await api(owner.cookie, "POST", "/api/groups", {
+      name: `${GROUP_NAME}budget-rules-2`,
+      baseCurrency: "EUR",
+      memberIds: [],
+    });
+    const gid = String(group.json.id);
+    const batch = (operations: unknown) => api(owner.cookie, "POST", `/api/groups/${gid}/budget-entries/batch`, { operations });
+    const made = await batch([{ op: "create", kind: "income", month: START, amount: 100 }]);
+    const [id] = made.json.ids as string[];
+    expect(((await api(owner.cookie, "GET", `/api/groups/${gid}/budget-rules`)).json as unknown as { rules: Rule[] }).rules).toEqual([]);
+    expect((await batch([{ op: "update", id, amount: 100, recurring: true }])).status).toBe(200);
+    const listed = ((await api(owner.cookie, "GET", `/api/groups/${gid}/budget-rules`)).json as unknown as { rules: Rule[] }).rules;
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ kind: "income", category: null, amount: 100, startMonth: START });
+    // Asking again changes nothing more: still one rule.
+    expect((await batch([{ op: "update", id, amount: 100, recurring: true }])).status).toBe(200);
+    expect(
+      ((await api(owner.cookie, "GET", `/api/groups/${gid}/budget-rules`)).json as unknown as { rules: Rule[] }).rules,
+    ).toHaveLength(1);
+  });
+
+  it("validates rule changes and keeps outsiders out", async () => {
+    const owner = await register(`__to${RUN}rvo`, "budget-pass-123");
+    const outsider = await register(`__tx${RUN}rvx`, "budget-pass-123");
+    const group = await api(owner.cookie, "POST", "/api/groups", {
+      name: `${GROUP_NAME}budget-rules-3`,
+      baseCurrency: "EUR",
+      memberIds: [],
+    });
+    const gid = String(group.json.id);
+    await api(owner.cookie, "POST", `/api/groups/${gid}/budget-entries/batch`, {
+      operations: [{ op: "create", kind: "income", month: START, amount: 5, recurring: true }],
+    });
+    const [rule] = ((await api(owner.cookie, "GET", `/api/groups/${gid}/budget-rules`)).json as unknown as { rules: Rule[] }).rules;
+    const url = `/api/groups/${gid}/budget-rules/${rule!.id}`;
+
+    expect((await api(owner.cookie, "PATCH", url, {})).status).toBe(400);
+    for (const amount of [0, -1, "1e400", "abc"]) {
+      expect((await api(owner.cookie, "PATCH", url, { amount })).status).toBe(400);
+    }
+    expect((await api(owner.cookie, "PATCH", url, { category: 99999 })).status).toBe(400);
+    // An income has no category.
+    const category = ((await api(owner.cookie, "GET", "/api/categories")).json as unknown as { id: number }[])[0]!.id;
+    expect((await api(owner.cookie, "PATCH", url, { category })).status).toBe(400);
+    expect((await api(owner.cookie, "PATCH", `/api/groups/${gid}/budget-rules/missing`, { title: "x" })).status).toBe(404);
+
+    expect((await api(outsider.cookie, "GET", `/api/groups/${gid}/budget-rules`)).status).toBe(403);
+    expect((await api(outsider.cookie, "PATCH", url, { title: "x" })).status).toBe(403);
+    expect((await api(outsider.cookie, "DELETE", url)).status).toBe(403);
+    expect((await api("", "GET", `/api/groups/${gid}/budget-rules`)).status).toBe(401);
+    expect((await api(owner.cookie, "PATCH", url, { title: "Salary" })).status).toBe(200);
+  });
+});

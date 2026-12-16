@@ -6,7 +6,6 @@ import {
   monthTabLabel,
   parseBudgetTab,
   unknownCategoryKeys,
-  writeErrorKey,
 } from "../app/utils/budget";
 
 describe("parseBudgetTab", () => {
@@ -49,15 +48,6 @@ describe("balanceClass", () => {
     expect(balanceClass(0.01)).toBe("pos");
     expect(balanceClass(-0.01)).toBe("neg");
     expect(balanceClass(0)).toBeUndefined();
-  });
-});
-
-describe("writeErrorKey", () => {
-  it("says the entry is gone when the server can't find it, and something general otherwise", () => {
-    expect(writeErrorKey({ statusCode: 404 })).toBe("budget.entryGone");
-    for (const error of [{ statusCode: 400 }, { statusCode: 403 }, new Error("x"), null, undefined]) {
-      expect(writeErrorKey(error)).toBe("budget.couldntSave");
-    }
   });
 });
 

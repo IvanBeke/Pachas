@@ -32,8 +32,8 @@ behavior.
   (`maxPaymentCents`) and the payer must owe money (`owesMoney`), judged from the
   payer and receiver, not the person recording it, so recording one can't create a
   debt for someone who is not owed anything.
-- Group base currency is immutable once the group has expenses or budget entries
-  (`holdsMoney` in `server/utils/groups.ts`).
+- Group base currency is immutable once the group has expenses, budget entries or
+  recurring rules (`holdsMoney` in `server/utils/groups.ts`).
 
 ## Dates and time
 
@@ -66,7 +66,10 @@ behavior.
   entries are always in the group base currency and never affect balances.
 - A budget expense entry stores a category **id** validated against
   `categories` (there is no default); an income has none. Category deletion must
-  move budget entries too (`deleteCategoryMigrating`).
+  move budget entries and recurring rules too (`deleteCategoryMigrating`).
+- A recurring rule is bare cents in the group base currency like its entries, so
+  `holdsMoney` counts rules too. A rule is the source of future entries only: never
+  change the entries it already made from it, and never change a rule from an entry.
 - The budget view loads one sheet per request and does not poll.
 
 ## Title links

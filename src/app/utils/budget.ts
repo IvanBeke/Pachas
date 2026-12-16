@@ -1,5 +1,4 @@
 import { INCOME_COLUMN, isMonthKey } from "../../shared/budget";
-import { errorStatus } from "./request-error";
 
 /** Id of the read-only summary tab; every other budget tab is a `YYYY-MM` month. */
 export const RECAP_TAB = "recap";
@@ -39,11 +38,6 @@ export function monthTabLabel(month: string, locale: string | undefined): string
 export function balanceClass(balance: number): "pos" | "neg" | undefined {
   if (balance > 0) return "pos";
   return balance < 0 ? "neg" : undefined;
-}
-
-/** What a failed write says beyond the common messages: the entry was removed meanwhile. */
-export function writeErrorKey(error: unknown): string {
-  return errorStatus(error) === 404 ? "budget.entryGone" : "budget.couldntSave";
 }
 
 /** The category columns of a sheet or recap that the loaded category list doesn't know. */

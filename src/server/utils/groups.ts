@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { runtimeDb as db } from "./client";
 import {
   budgetEntries,
+  budgetRules,
   expenseSplits,
   expenses,
   groupMembers,
@@ -299,8 +300,8 @@ export async function requireMember(
 
 /**
  * Whether the group has money recorded in its base currency, which freezes the
- * currency: expenses (`amount_base`) and manual budget entries both store bare
- * cents that a currency change would silently reinterpret.
+ * currency: expenses (`amount_base`), manual budget entries and their recurring
+ * rules all store bare cents that a currency change would silently reinterpret.
  */
 export async function holdsMoney(gid: string, executor: QueryExecutor = db): Promise<boolean> {
   const [expense] = await executor
@@ -314,7 +315,13 @@ export async function holdsMoney(gid: string, executor: QueryExecutor = db): Pro
     .from(budgetEntries)
     .where(eq(budgetEntries.groupId, gid))
     .limit(1);
-  return !!entry;
+  if (entry) return true;
+  const [rule] = await executor
+    .select({ id: budgetRules.id })
+    .from(budgetRules)
+    .where(eq(budgetRules.groupId, gid))
+    .limit(1);
+  return !!rule;
 }
 
 export async function getUsersByIds(ids: string[]) {

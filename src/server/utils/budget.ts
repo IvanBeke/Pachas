@@ -4,7 +4,8 @@ import { runtimeDb as db } from "./client";
 import { budgetEntries, expenses } from "../db/schema";
 import { listCategoryIds } from "./categories";
 import { authorizeWrite } from "./groups";
-import { writeTransaction } from "./sqlite-writes";
+import { writeTransaction, type DbTransaction } from "./sqlite-writes";
+import { startRule } from "./budget-rules";
 import type { BudgetBatchInput } from "./budget-input";
 import {
   buildRecap,
@@ -96,6 +97,7 @@ export async function getBudgetSheet(gid: string, month: string): Promise<Budget
         category: budgetEntries.category,
         title: budgetEntries.title,
         amount: budgetEntries.amount,
+        ruleId: budgetEntries.ruleId,
       })
       .from(budgetEntries)
       .where(and(eq(budgetEntries.groupId, gid), eq(budgetEntries.month, month)))
@@ -108,6 +110,7 @@ export async function getBudgetSheet(gid: string, month: string): Promise<Budget
       title: expenseLabel(row.title, row.description),
       column: columnOf("expense", row.category),
       cents: row.amountBase,
+      recurring: false,
     })),
     ...entryRows.map((row) => ({
       source: "manual" as const,
@@ -115,6 +118,7 @@ export async function getBudgetSheet(gid: string, month: string): Promise<Budget
       title: row.title,
       column: columnOf(row.kind, row.category),
       cents: row.amount,
+      recurring: row.ruleId !== null,
     })),
   ];
   return mapSheetAmounts(buildSheet(month, ids, items), fromCents);
@@ -125,13 +129,48 @@ export async function getBudgetRecap(gid: string): Promise<BudgetRecapRow[]> {
 }
 
 /**
+ * Updates an entry's amount and title (a title left out stays as it is) with one
+ * statement, and when asked makes it a recurring rule from now on. An entry that
+ * already belongs to a rule keeps it: editing the entry never touches the rule,
+ * and asking to make it recurring again changes nothing more.
+ */
+async function updateEntry(
+  tx: DbTransaction,
+  gid: string,
+  operation: Extract<BudgetBatchInput, { op: "update" }>,
+  userId: string,
+  at?: Temporal.Instant,
+): Promise<void> {
+  const [entry] = await tx
+    .update(budgetEntries)
+    .set({
+      amount: operation.cents,
+      ...(operation.title !== undefined && { title: operation.title }),
+    })
+    .where(and(eq(budgetEntries.id, operation.id), eq(budgetEntries.groupId, gid)))
+    .returning();
+  if (!entry) throw createError({ statusCode: 404, message: "Budget entry not found." });
+  if (!operation.recurring || entry.ruleId) return;
+  const ruleId = await startRule(
+    tx,
+    gid,
+    { kind: entry.kind, category: entry.category, title: entry.title, amount: entry.amount, month: entry.month },
+    userId,
+    at,
+  );
+  await tx.update(budgetEntries).set({ ruleId }).where(eq(budgetEntries.id, entry.id));
+}
+
+/**
  * Applies several changes in one transaction: if any entry is missing from the
  * group, nothing is changed. Returns the ids of the created entries, in order.
+ * `at` is the moment the recurring rules it starts are generated up to.
  */
 export async function applyBudgetBatch(
   gid: string,
   operations: BudgetBatchInput[],
   userId: string,
+  at?: Temporal.Instant,
 ): Promise<string[]> {
   const created: string[] = [];
   await writeTransaction(async (tx) => {
@@ -141,6 +180,21 @@ export async function applyBudgetBatch(
       if (operation.op === "create") {
         const { input } = operation;
         const id = randomUUID();
+        const ruleId = input.recurring
+          ? await startRule(
+              tx,
+              gid,
+              {
+                kind: input.kind,
+                category: input.category,
+                title: input.title,
+                amount: input.cents,
+                month: input.month,
+              },
+              userId,
+              at,
+            )
+          : null;
         await tx.insert(budgetEntries).values({
           id,
           groupId: gid,
@@ -149,26 +203,21 @@ export async function applyBudgetBatch(
           month: input.month,
           title: input.title,
           amount: input.cents,
+          ruleId,
           createdBy: userId,
           // Keeps the order of a pasted block when it is listed by creation time.
           createdAt: now + index,
         });
         created.push(id);
-        continue;
+      } else if (operation.op === "update") {
+        await updateEntry(tx, gid, operation, userId, at);
+      } else {
+        const deleted = await tx
+          .delete(budgetEntries)
+          .where(and(eq(budgetEntries.id, operation.id), eq(budgetEntries.groupId, gid)))
+          .returning({ id: budgetEntries.id });
+        if (!deleted.length) throw createError({ statusCode: 404, message: "Budget entry not found." });
       }
-      const where = and(eq(budgetEntries.id, operation.id), eq(budgetEntries.groupId, gid));
-      const changed =
-        operation.op === "update"
-          ? await tx
-              .update(budgetEntries)
-              .set({
-                amount: operation.cents,
-                ...(operation.title !== undefined && { title: operation.title }),
-              })
-              .where(where)
-              .returning({ id: budgetEntries.id })
-          : await tx.delete(budgetEntries).where(where).returning({ id: budgetEntries.id });
-      if (!changed.length) throw createError({ statusCode: 404, message: "Budget entry not found." });
     }
   });
   return created;

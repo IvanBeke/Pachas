@@ -14,6 +14,8 @@ export interface GridCell {
   id: string | null;
   amount: number | null;
   title: string;
+  /** Belongs to a recurring rule. */
+  recurring: boolean;
   /** A group expense, which can't be changed from the sheet. */
   readOnly: boolean;
   canEdit: boolean;
@@ -91,8 +93,21 @@ export function lastUsedCell(columnLengths: readonly number[]): Point {
 }
 
 /** A new entry in a column of the sheet for `month`. */
-export function createOp(key: string, month: string, amount: number, title?: string): BudgetBatchOp {
-  return { op: "create", ...entryTargetOf(key), month, amount, ...(title !== undefined && { title }) };
+export function createOp(
+  key: string,
+  month: string,
+  amount: number,
+  title?: string,
+  recurring?: boolean,
+): BudgetBatchOp {
+  return {
+    op: "create",
+    ...entryTargetOf(key),
+    month,
+    amount,
+    ...(title !== undefined && { title }),
+    ...(recurring && { recurring }),
+  };
 }
 
 /**
@@ -104,7 +119,13 @@ export function createOp(key: string, month: string, amount: number, title?: str
 export function gridCells(
   columns: readonly {
     key: string;
-    cells: readonly { id: string; title: string; amount: number; source: "expense" | "manual" }[];
+    cells: readonly {
+      id: string;
+      title: string;
+      amount: number;
+      source: "expense" | "manual";
+      recurring: boolean;
+    }[];
   }[],
   pending: Readonly<Record<string, readonly number[]>> = {},
 ): GridCell[][] {
@@ -121,6 +142,7 @@ export function gridCells(
         id: entry?.id ?? null,
         amount: entry?.amount ?? queued ?? null,
         title: entry?.title ?? "",
+        recurring: entry?.recurring ?? false,
         readOnly: entry?.source === "expense",
         canEdit: entry ? entry.source === "manual" : row === filled[col],
       };

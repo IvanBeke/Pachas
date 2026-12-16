@@ -119,7 +119,9 @@ describe("budget input", () => {
         validIds: new Set(),
         defaultId: "",
       });
-    expect(read({ amount: 1.005 })).toEqual([{ op: "update", id: "a", cents: 101, title: undefined }]);
+    expect(read({ amount: 1.005 })).toEqual([
+      { op: "update", id: "a", cents: 101, title: undefined, recurring: false },
+    ]);
     expect(read({ amount: 2, title: "  Gift  " })).toMatchObject([{ title: "Gift" }]);
   });
 });

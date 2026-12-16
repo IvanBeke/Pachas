@@ -12,12 +12,12 @@ import {
   monthTabLabel,
   parseBudgetTab,
   unknownCategoryKeys,
-  writeErrorKey,
 } from "~/utils/budget";
 import AccountMenu from "~/components/AccountMenu.vue";
 import ExpenseModal from "~/components/ExpenseModal.vue";
 import BudgetGrid from "~/components/budget/BudgetGrid.vue";
 import BudgetRecap from "~/components/budget/BudgetRecap.vue";
+import BudgetRulesModal from "~/components/budget/BudgetRulesModal.vue";
 
 const { t, locale } = useI18n();
 const errorMessage = useErrorMessage();
@@ -30,6 +30,7 @@ const { months, sheet, recap, loadMonths, loadTab, applyBatch } = useBudget(gid)
 const { seed } = useProfiles();
 const group = ref<Group | null>(null);
 const editingExpense = ref<Expense | null>(null);
+const showRules = ref(false);
 const ready = ref(false);
 const failed = ref(false);
 const { toast, showToast } = useToast();
@@ -96,7 +97,7 @@ function onBatch(operations: BudgetBatchOp[]) {
   inFlight++;
   writes = writes
     .then(() => applyBatch(operations))
-    .catch((error: unknown) => showToast(errorMessage(error, t(writeErrorKey(error)))))
+    .catch((error: unknown) => showToast(errorMessage(error, t("budget.couldntSave"))))
     .finally(async () => {
       if (--inFlight === 0) await refresh();
     });
@@ -144,20 +145,25 @@ onMounted(async () => {
         ‹ {{ group ? `${group.emoji || "🧾"} ${group.name}` : t("common.groups") }}
       </NuxtLink>
       <span class="budget-title">{{ t("budget.title") }}</span>
-      <dl v-if="summary" class="summary">
-        <div>
-          <dt>{{ t("budget.income") }}</dt>
-          <dd>{{ summary.income }}</dd>
-        </div>
-        <div>
-          <dt>{{ t("budget.expenses") }}</dt>
-          <dd>{{ summary.expenses }}</dd>
-        </div>
-        <div>
-          <dt>{{ t("budget.balance") }}</dt>
-          <dd :class="summary.balanceClass">{{ summary.balance }}</dd>
-        </div>
-      </dl>
+      <div class="totals">
+        <dl v-if="summary" class="summary">
+          <div>
+            <dt>{{ t("budget.income") }}</dt>
+            <dd>{{ summary.income }}</dd>
+          </div>
+          <div>
+            <dt>{{ t("budget.expenses") }}</dt>
+            <dd>{{ summary.expenses }}</dd>
+          </div>
+          <div>
+            <dt>{{ t("budget.balance") }}</dt>
+            <dd :class="summary.balanceClass">{{ summary.balance }}</dd>
+          </div>
+        </dl>
+        <button v-if="ready" class="btn btn-sm" @click="showRules = true">
+          {{ t("budget.recurring") }}
+        </button>
+      </div>
       <div class="spacer"></div>
       <div class="account">
         <AccountMenu v-if="user" :user="user" hide-admin />
@@ -215,6 +221,13 @@ onMounted(async () => {
       @saved="onExpenseSaved"
       @error="showToast($event)"
     />
+    <BudgetRulesModal
+      v-if="showRules"
+      :gid="gid"
+      @close="showRules = false"
+      @removed="refresh"
+      @error="showToast"
+    />
     <div v-if="toast" class="toast">{{ toast }}</div>
   </div>
 </template>
@@ -241,6 +254,11 @@ onMounted(async () => {
 }
 .spacer {
   flex: 1;
+}
+.totals {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 .summary {
   display: flex;
@@ -304,7 +322,7 @@ onMounted(async () => {
   .account {
     order: 3;
   }
-  .summary {
+  .totals {
     order: 4;
     flex-basis: 100%;
   }

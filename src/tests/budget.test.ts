@@ -30,7 +30,7 @@ const item = (
   cents: number,
   source: BudgetItem["source"] = "expense",
   id = `${column}-${cents}`,
-): BudgetItem => ({ source, id, title: id, column, cents });
+): BudgetItem => ({ source, id, title: id, column, cents, recurring: false });
 
 describe("buildSheet", () => {
   it("puts income first, then every category in order, even when empty", () => {
@@ -117,7 +117,7 @@ describe("converting amounts", () => {
     const converted = mapSheetAmounts(sheet, cents);
     expect(converted).toMatchObject({ month: "2026-12", income: 10.5, expenses: 2.5, balance: 8 });
     expect(converted.columns.map((c) => [c.key, c.total])).toEqual([[INCOME_COLUMN, 10.5], ["1", 2.5]]);
-    expect(converted.columns[1]?.cells).toEqual([{ source: "expense", id: "b", title: "b", amount: 2.5 }]);
+    expect(converted.columns[1]?.cells).toEqual([{ source: "expense", id: "b", title: "b", amount: 2.5, recurring: false }]);
     // The original is untouched.
     expect(sheet.income).toBe(1050);
   });

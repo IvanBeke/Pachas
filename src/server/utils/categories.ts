@@ -4,6 +4,7 @@ import { runtimeDb as db } from "./client";
 import { defaultCategory } from "../../shared/categories";
 import {
   budgetEntries,
+  budgetRules,
   categories,
   categoryTitleLinks,
   expenses,
@@ -13,7 +14,7 @@ import { writeTransaction } from "./sqlite-writes";
 
 /**
  * Deletes a category, moving everything that pointed at it to `migrateTo`:
- * expenses, budget entries, recurring templates (so future occurrences don't reference a
+ * expenses, budget entries and rules, recurring templates (so future occurrences don't reference a
  * deleted category) and title links (which `ON DELETE CASCADE` would
  * otherwise silently drop).
  */
@@ -45,6 +46,10 @@ export function deleteCategoryMigrating(id: number, migrateTo: number): Promise<
       .update(budgetEntries)
       .set({ category: migrateTo })
       .where(eq(budgetEntries.category, id));
+    await tx
+      .update(budgetRules)
+      .set({ category: migrateTo })
+      .where(eq(budgetRules.category, id));
     await tx
       .update(categoryTitleLinks)
       .set({ categoryId: migrateTo })

@@ -11,6 +11,8 @@ interface BudgetEntryInput {
   month: string;
   title: string;
   cents: number;
+  /** Also make it repeat every month. */
+  recurring: boolean;
 }
 
 const MAX_TITLE = 80;
@@ -24,9 +26,16 @@ function readTitle(value: unknown): string {
 }
 
 /**
- * Validates a new entry. Unlike an expense, an entry has no default category:
- * the cell it was typed in decides its column, so an expense must name one.
+ * The category id of an expense entry or rule. Unlike an expense, these have no
+ * default category: the cell they were typed in decides it, so one must be named.
  */
+function readCategoryId(value: unknown, categories: CategoryContext): number {
+  const raw = value === undefined || value === null ? "" : String(value);
+  if (!categories.validIds.has(raw)) bad("bad_category");
+  return Number(raw);
+}
+
+/** Validates a new entry. */
 function readBudgetEntryInput(
   body: Record<string, unknown>,
   categories: CategoryContext,
@@ -34,24 +43,19 @@ function readBudgetEntryInput(
   const kind = body.kind;
   if (kind !== "income" && kind !== "expense") bad("bad_kind");
   if (!isMonthKey(body.month)) bad("bad_month");
-  let category: number | null = null;
-  if (kind === "expense") {
-    const raw = body.category === undefined || body.category === null ? "" : String(body.category);
-    if (!categories.validIds.has(raw)) bad("bad_category");
-    category = Number(raw);
-  }
   return {
     kind,
-    category,
+    category: kind === "expense" ? readCategoryId(body.category, categories) : null,
     month: body.month,
     title: readTitle(body.title),
     cents: toCents(readAmount(body.amount)),
+    recurring: body.recurring === true,
   };
 }
 
 export type BudgetBatchInput =
   | { op: "create"; input: BudgetEntryInput }
-  | { op: "update"; id: string; cents: number; title?: string }
+  | { op: "update"; id: string; cents: number; title?: string; recurring: boolean }
   | { op: "delete"; id: string };
 
 /** Validates a batch of changes; every operation is checked before any is applied. */
@@ -73,9 +77,33 @@ export function readBudgetBatch(
         id: op.id,
         cents: toCents(readAmount(op.amount)),
         title: op.title === undefined ? undefined : readTitle(op.title),
+        recurring: op.recurring === true,
       };
     }
     if (op.op === "delete") return { op: "delete", id: op.id };
     return bad("bad_operations");
   });
+}
+
+export interface BudgetRulePatch {
+  title?: string;
+  cents?: number;
+  category?: number;
+}
+
+/**
+ * Validates a change to a recurring rule: any of title, amount and category.
+ * Whether a category fits the rule (an income has none) is decided where the
+ * rule is known.
+ */
+export function readBudgetRulePatch(
+  body: Record<string, unknown>,
+  categories: CategoryContext,
+): BudgetRulePatch {
+  const patch: BudgetRulePatch = {};
+  if (body.title !== undefined) patch.title = readTitle(body.title);
+  if (body.amount !== undefined) patch.cents = toCents(readAmount(body.amount));
+  if (body.category !== undefined) patch.category = readCategoryId(body.category, categories);
+  if (Object.keys(patch).length === 0) bad("nothing_to_update");
+  return patch;
 }
