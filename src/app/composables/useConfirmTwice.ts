@@ -3,7 +3,7 @@
  * false, the second one within `delay` ms returns true. The armed key (to label
  * the button "confirm") is in `armed`; it disarms itself after the delay.
  */
-export function useConfirmTwice<K = string>(delay = 3000) {
+export function useConfirmTwice<K = string>(delay = 5000) {
   const armed = shallowRef<K | null>(null);
   let timer: ReturnType<typeof setTimeout> | null = null;
 

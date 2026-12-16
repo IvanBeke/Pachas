@@ -12,8 +12,7 @@ const newLinkCategory = ref(0);
 const editingLinkId = ref<number | null>(null);
 const editLinkTitle = ref("");
 const editLinkCategory = ref(0);
-const confirmLinkId = ref<number | null>(null);
-let confirmTimer: ReturnType<typeof setTimeout> | null = null;
+const { armed: confirmLinkId, confirm } = useConfirmTwice<number>();
 
 const linkRows = computed(() =>
   links.value.map((l) => {
@@ -25,10 +24,6 @@ const linkRows = computed(() =>
 onMounted(async () => {
   await Promise.all([loadCategories(), loadLinks()]);
   newLinkCategory.value = categories.value[0]?.id ?? 0;
-});
-
-onBeforeUnmount(() => {
-  if (confirmTimer) clearTimeout(confirmTimer);
 });
 
 function linkError(e: unknown, fallback: string): string {
@@ -76,17 +71,9 @@ async function saveLink(id: number) {
   }
 }
 
-/** Two-click delete: the first click arms, the second (within 3s) confirms. */
+/** Two-click delete: the first click arms, the second (within 5s) confirms. */
 function removeLink(id: number) {
-  if (confirmLinkId.value !== id) {
-    confirmLinkId.value = id;
-    if (confirmTimer) clearTimeout(confirmTimer);
-    confirmTimer = setTimeout(() => {
-      confirmLinkId.value = null;
-    }, 3000);
-    return;
-  }
-  confirmLinkId.value = null;
+  if (!confirm(id)) return;
   void (async () => {
     try {
       await $fetch(`/api/category-links/${id}`, { method: "DELETE" });

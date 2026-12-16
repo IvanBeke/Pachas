@@ -40,7 +40,7 @@ const showSettle = ref(false);
 const showAddMember = ref(false);
 const settlePreset = ref<{ from: string; to: string } | undefined>(undefined);
 const { toast, showToast } = useToast();
-const confirmDelete = ref<string | null>(null);
+const { armed: confirmDelete, confirm } = useConfirmTwice();
 const recurring = ref<RecurringExpense[]>([]);
 const showRecurringModal = ref(false);
 const editingRecurring = ref<RecurringExpense | null>(null);
@@ -60,17 +60,10 @@ function avatarInitial(id: string): string {
   return (profiles.value[id]?.name || "?").trim().charAt(0).toUpperCase();
 }
 
-/** Two-click delete: the first click arms, the second (within 3s) confirms. */
+/** Two-click delete: the first click arms, the second (within 5s) confirms. */
 function confirmTwice(key: string, action: () => Promise<void>) {
-  if (confirmDelete.value === key) {
-    confirmDelete.value = null;
-    action().catch((e: unknown) => showToast(errorMessage(e, t("group.couldntDelete"))));
-    return;
-  }
-  confirmDelete.value = key;
-  setTimeout(() => {
-    if (confirmDelete.value === key) confirmDelete.value = null;
-  }, 3000);
+  if (!confirm(key)) return;
+  action().catch((e: unknown) => showToast(errorMessage(e, t("group.couldntDelete"))));
 }
 
 function delExpense(eid: string) {
