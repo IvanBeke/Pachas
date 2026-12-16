@@ -13,13 +13,13 @@ import { fromCents, toCents } from "../../shared/money";
 import { lockGroup, writeTransaction } from "./sqlite-writes";
 import type { Recurrence } from "./recurring-input";
 import { dueOccurrences } from "./recurring-schedule";
-import { nowMs, todayUtc } from "../../shared/dates";
+import { nowMs, todayLocal } from "../../shared/dates";
 
 /**
  * Turns recurring templates into real expenses.
  *
  * Runs at startup and then hourly (see `plugins/recurring.ts`). Dates are
- * calendar dates in UTC. For each template, every occurrence after
+ * calendar dates in the server's time zone (`TZ`). For each template, every occurrence after
  * `generated_through` and up to today is created, then `generated_through`
  * advances to the last occurrence handled. A unique index on `(recurring_id, date)` makes a
  * double run harmless.
@@ -158,7 +158,7 @@ async function generateForTemplate(rid: string, today: string): Promise<number> 
 
 /** Generates every due occurrence across all groups. Returns the count created. */
 export async function generateRecurringExpenses(
-  today = todayUtc(),
+  today = todayLocal(),
   onlyId?: string,
 ): Promise<number> {
   const candidates = await db

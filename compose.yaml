@@ -19,6 +19,7 @@ services:
       ALLOW_REGISTRATION: "true"
       COOKIE_SECURE: "false"
       TRUST_PROXY: "0"
+      TZ: ${TZ:-UTC}
       PACHAS_DEV_USE_POLLING: ${PACHAS_DEV_USE_POLLING:-true}
     entrypoint: ["/bin/sh", "/app/scripts/dev-entrypoint.sh"]
     command: ["pnpm", "dev", "--host", "0.0.0.0"]

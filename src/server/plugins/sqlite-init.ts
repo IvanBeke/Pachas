@@ -1,4 +1,4 @@
-import { sessionSecretProblem } from "../utils/env";
+import { sessionSecretProblem, timeZoneProblem } from "../utils/env";
 import { closeRuntimeDb, initializeRuntimeDb } from "../utils/client";
 import { purgeExpiredSessions } from "../utils/auth";
 
@@ -8,6 +8,12 @@ export default defineNitroPlugin(async (nitroApp) => {
   const problem = sessionSecretProblem(process.env.SESSION_SECRET);
   if (problem) {
     console.error(`[pachas] ${problem}. Set it in .env (openssl rand -hex 32).`);
+    process.exit(1);
+  }
+
+  const zoneProblem = timeZoneProblem(process.env.TZ);
+  if (zoneProblem) {
+    console.error(`[pachas] ${zoneProblem}. Use a name like Europe/Madrid, or leave it unset for UTC.`);
     process.exit(1);
   }
 

@@ -33,6 +33,23 @@ export function trustedProxyHops(): number {
   return Number.isFinite(n) && n > 0 ? Math.min(n, 10) : 0;
 }
 
+/**
+ * Returns a reason `TZ` is unusable, or `null` when it is fine or unset (the
+ * server then counts days and months in UTC). Node treats a name it doesn't know
+ * as UTC without a word, so a typo would quietly shift every day and month
+ * boundary of the recurring entries and expenses.
+ */
+export function timeZoneProblem(zone: string | undefined): string | null {
+  const value = (zone ?? "").trim();
+  if (!value) return null;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return null;
+  } catch {
+    return `TZ "${value}" is not a time zone name`;
+  }
+}
+
 /** Returns a reason the secret is unusable, or `null` when it is fine. */
 export function sessionSecretProblem(secret: string | undefined): string | null {
   const value = (secret ?? "").trim();

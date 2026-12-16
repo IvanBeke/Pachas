@@ -86,8 +86,8 @@ export type FeedItem =
 
 /**
  * Expenses and recorded payments in one list, newest first. A settlement has no
- * date of its own, so it sits under the day it was recorded (UTC, like the
- * expense dates); within a day, the most recently created comes first.
+ * date of its own, so it sits under the day it was recorded, in the browser's
+ * calendar like the dates the forms propose; within a day, the most recently created comes first.
  */
 export function feedItems(expenses: Expense[], settlements: Settlement[]): FeedItem[] {
   const items: FeedItem[] = [

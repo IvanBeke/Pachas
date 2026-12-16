@@ -21,12 +21,10 @@ export function plainDateIn(
   return now.toZonedDateTimeISO(zone).toPlainDate();
 }
 
-/** `YYYY-MM-DD` of today in UTC, the server's calendar. */
-export function todayUtc(now?: Temporal.Instant): string {
-  return plainDateIn("UTC", now).toString();
-}
-
-/** `YYYY-MM-DD` of today in the browser's own calendar, so "today" is the user's today. */
+/**
+ * `YYYY-MM-DD` of today in the runtime's own time zone: the user's in the browser,
+ * and on the server the zone it runs in (`TZ`, UTC when unset).
+ */
 export function todayLocal(
   now?: Temporal.Instant,
   zone: string = Temporal.Now.timeZoneId(),

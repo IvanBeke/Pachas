@@ -15,6 +15,7 @@ services:
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       TRUST_PROXY: ${TRUST_PROXY:-0}
+      TZ: ${TZ:-UTC}
 
 volumes:
   pachas-data:

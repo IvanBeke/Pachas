@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 /**
  * Recurring budget entries against a real SQLite database built by the real
@@ -367,5 +367,41 @@ describe("what else a rule touches", () => {
     await client.runtimeDb.$client.execute({ sql: "DELETE FROM groups WHERE id = ?", args: [gid] });
     expect(await query("SELECT id FROM budget_rules WHERE group_id = ?", [gid])).toEqual([]);
     expect(await query("SELECT id FROM budget_entries WHERE group_id = ?", [gid])).toEqual([]);
+  });
+});
+
+describe("which month it is is the server's time zone's", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+  // 23:30 on 31 December in UTC: already 1 January in Madrid.
+  const newYear = at("2026-12-31T23:30:00Z");
+  const months = async (gid: string) => (await entriesOf(gid)).map((e) => e.month);
+
+  it("counts the month in UTC when TZ is UTC", async () => {
+    process.env.TZ = "UTC";
+    const gid = await newGroup();
+    await run(gid, [{ op: "create", kind: "income", month: "2026-12", amount: 1, recurring: true }], "u1", newYear);
+    expect(await months(gid)).toEqual(["2026-12"]);
+    await rules.generateBudgetRules(newYear);
+    expect(await months(gid)).toEqual(["2026-12"]);
+  });
+
+  it("counts the month in Madrid when TZ is Europe/Madrid, so January is due", async () => {
+    process.env.TZ = "Europe/Madrid";
+    const gid = await newGroup();
+    await run(gid, [{ op: "create", kind: "income", month: "2026-12", amount: 1, recurring: true }], "u1", newYear);
+    // Making the rule already fills in the month that has begun there.
+    expect(await months(gid)).toEqual(["2026-12", "2027-01"]);
+    // And the hourly job does the same for a rule made earlier.
+    process.env.TZ = "UTC";
+    const earlier = await newGroup();
+    await run(earlier, [{ op: "create", kind: "income", month: "2026-12", amount: 1, recurring: true }], "u1", newYear);
+    expect(await months(earlier)).toEqual(["2026-12"]);
+    process.env.TZ = "Europe/Madrid";
+    await rules.generateBudgetRules(newYear);
+    expect(await months(earlier)).toEqual(["2026-12", "2027-01"]);
   });
 });

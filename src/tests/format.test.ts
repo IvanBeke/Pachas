@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dateLabel, fmt, type ExpenseItem } from "../app/utils/format";
-import { parseIsoDate, todayLocal, todayUtc } from "../shared/dates";
+import { parseIsoDate, plainDateIn, todayLocal } from "../shared/dates";
 import { itemsTotals } from "../app/utils/splits";
 
 describe("fmt", () => {
@@ -68,7 +68,7 @@ describe("dates in the user's own calendar", () => {
 
   it("is the local day, not the UTC day, around midnight", () => {
     const now = instant("2026-12-31T20:00:00Z");
-    expect(todayUtc(now)).toBe("2026-12-31");
+    expect(plainDateIn("UTC", now).toString()).toBe("2026-12-31");
     expect(todayLocal(now, "Pacific/Auckland")).toBe("2027-01-01"); // UTC+13
     expect(todayLocal(instant("2027-01-01T03:00:00Z"), "America/Los_Angeles")).toBe("2026-12-31"); // UTC-8
   });

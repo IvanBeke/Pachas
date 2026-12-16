@@ -7,7 +7,7 @@ import {
   type RoundingRing,
   type SplitFailure,
 } from "../../shared/splits";
-import { parseIsoDate, todayUtc } from "../../shared/dates";
+import { parseIsoDate, todayLocal } from "../../shared/dates";
 import { MAX_AMOUNT, round2, toCents } from "../../shared/money";
 import type { ExpensePayload } from "./groups";
 import type { CategoryContext } from "./categories";
@@ -238,7 +238,7 @@ export function readExpenseInput(
     amountBase,
     paidBy,
     category: readCategory(b.category, categories),
-    date: isDateOnly(b.date) ? b.date : todayUtc(),
+    date: isDateOnly(b.date) ? b.date : todayLocal(),
     splitType,
     splits,
     splitInput: { participants, values },

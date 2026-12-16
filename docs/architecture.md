@@ -101,14 +101,15 @@ and optional inclusive end date). `src/server/plugins/recurring.ts` runs
 `generateRecurringExpenses` at startup and hourly; creating a template also
 generates anything already due. Each template records `generated_through`, and
 generated expenses carry `recurring_id` with a unique `(recurring_id, date)`
-index, so occurrences are created exactly once. Dates are UTC calendar dates;
-monthly/yearly schedules clamp to the end of short months. Editing a template
-affects future occurrences only. A template keeps the split selection
-(`split_input`: participants and typed values), and every occurrence recomputes
-its shares from it with the group's round-robin cursor, so the extra cent
-rotates between occurrences. Templates saved before `split_input` existed keep
-copying their stored split until they are edited. An occurrence whose payer or participants are
-no longer group members is skipped and logged.
+index, so occurrences are created exactly once. Dates are calendar dates in the
+server's time zone (`TZ`, UTC when unset); monthly/yearly schedules clamp to the
+end of short months. Editing a template affects future occurrences only. A
+template keeps the split selection (`split_input`: participants and typed
+values), and every occurrence recomputes its shares from it with the group's
+round-robin cursor, so the extra cent rotates between occurrences. Templates
+saved before `split_input` existed keep copying their stored split until they
+are edited. An occurrence whose payer or participants are no longer group
+members is skipped and logged.
 
 ## Group page data flow
 
@@ -142,20 +143,21 @@ touch balances. They are in the group's base currency, in cents, and keyed by a
 `deleteCategoryMigrating` like expenses), an income has none. Any member can
 add, edit or delete any entry.
 
-A manual entry can **repeat every month**. Ticking "Repeat every month" in an entry's
-popup (or sending `recurring: true` with its batch operation) creates a rule
-(`budget_rules`: kind, category, title, amount, start month, `generated_through`)
-and links the entry to it. The rule then owes one ordinary `budget_entries` row for
-every later month, up to the current one: ticking an entry in a past month fills in
-every month since, with no limit on how far back. `server/utils/budget-rules.ts`
-creates the entries that came due at startup and hourly (inside `plugins/recurring.ts`,
-months counted in UTC like the group's recurring expenses), with a unique index on
-`(rule_id, month)` so a repeated run adds nothing. Entries and rule stay apart: editing
-or deleting a generated entry never reaches the rule, and a deleted one is not brought
-back; editing a rule only changes the entries created after it; removing a rule keeps
-every entry (`rule_id` is cleared). The "Recurring" button next to the balance opens
-`BudgetRulesModal.vue`, where members change a rule's title, category and amount or
-remove it (two clicks), and entries that belong to a rule show a ↻.
+A manual entry can **repeat every month**. Ticking "Repeat every month" in an
+entry's popup (or sending `recurring: true` with its batch operation) creates a
+rule (`budget_rules`: kind, category, title, amount, start month,
+`generated_through`) and links the entry to it. The rule then owes one ordinary
+`budget_entries` row for every later month, up to the current one: ticking an
+entry in a past month fills in every month since, with no limit on how far back.
+`server/utils/budget-rules.ts` creates the entries that came due at startup and
+hourly (inside `plugins/recurring.ts`, months counted in the server's time zone
+like the group's recurring expenses), with a unique index on `(rule_id, month)`
+so a repeated run adds nothing. Entries and rule stay apart: editing or deleting
+a generated entry never reaches the rule, and a deleted one is not brought back;
+editing a rule only changes the entries created after it; removing a rule keeps
+every entry (`rule_id` is cleared). The "Recurring" button next to the balance
+opens `BudgetRulesModal.vue`, where members change a rule's title, category and
+amount or remove it (two clicks), and entries that belong to a rule show a ↻.
 
 The grid (`BudgetGrid.vue`, with `useGridSelection` for selection and navigation and
 `useGridRangeActions` for delete, copy, cut and paste; their logic that needs no DOM
@@ -230,12 +232,12 @@ All routes are under `/api`. Everything except `health`, `config`, `login`,
   `POST /groups/:gid/import` (multipart CSV upload).
 - Budget: `GET /groups/:gid/budget` (the list of months with data, or one sheet
   with `?month=YYYY-MM`), `GET /groups/:gid/budget/recap`;
-  `POST /groups/:gid/budget-entries/batch` (up to 100 creates, updates and deletes,
-  applied together or not at all, answering with the ids it created). It is the
-  only write route for entries: every edit, paste, cut and delete in the grid goes
-  through it, and its `recurring` option starts a rule),
+  `POST /groups/:gid/budget-entries/batch` (up to 100 creates, updates and
+  deletes, applied together or not at all, answering with the ids it created; it
+  is the only write route for entries, so every edit, paste, cut and delete in
+  the grid goes through it, and its `recurring` option starts a rule);
   `GET /groups/:gid/budget-rules`, `PATCH|DELETE /groups/:gid/budget-rules/:rid`
-  (the recurring rules; editing and removing them).
+  (the recurring rules: listing, editing and removing them).
 
 ## Settlement and import details
 

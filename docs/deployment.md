@@ -11,6 +11,7 @@ container start, so changing one only needs `docker compose -f compose.prod.yaml
 | `ALLOW_REGISTRATION` | `false` | Allow new accounts to sign up. |
 | `COOKIE_SECURE` | `false` | `true` only behind HTTPS. Also enables HSTS. Changing it signs everyone out (the cookie is renamed). |
 | `TRUST_PROXY` | `0` | Number of reverse proxies in front of the app. With `0`, `X-Forwarded-For` is ignored and rate limits use the connecting address. Set to `1` behind a single proxy. |
+| `TZ` | `UTC` | Time zone the server counts days and months in: when recurring expenses and recurring budget entries come due. An IANA name such as `Europe/Madrid`; an unknown name stops the app at startup. Browsers show and propose dates in their own zone. |
 | `PACHAS_BIND` | `127.0.0.1` | Host interface the port is published on. Use `0.0.0.0` to expose it on the LAN. |
 | `PORT` | `3000` | Host port to publish. The container always listens on 3000. |
 | `DATABASE_PATH` | `/data/pachas.sqlite` | SQLite path inside the container. Keep it under `/data`, the mounted volume. |
@@ -95,9 +96,10 @@ unprivileged `node` user, which can write only to `/data`.
 
 ## Recurring expenses
 
-Due recurring expenses are created at startup and every hour, using UTC dates.
-After an upgrade from a version without generation, existing templates start
-from the upgrade date; earlier occurrences are not back-filled.
+Due recurring expenses are created at startup and every hour, using dates in the
+server's time zone (`TZ`). After an upgrade from a version without generation,
+existing templates start from the upgrade date; earlier occurrences are not
+back-filled.
 
 ## Uninstalling
 

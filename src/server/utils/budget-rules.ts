@@ -7,21 +7,21 @@ import { lockGroup, writeTransaction, type DbTransaction } from "./sqlite-writes
 import { dueOccurrences } from "./recurring-schedule";
 import type { BudgetRulePatch } from "./budget-input";
 import type { BudgetKind, BudgetRule } from "../../shared/budget";
-import { nowMs, todayUtc } from "../../shared/dates";
+import { nowMs, todayLocal } from "../../shared/dates";
 import { fromCents } from "../../shared/money";
 
 /**
  * Recurring manual entries. A rule owes one entry per month, from the month it
  * was made in until the current one. Generated entries are ordinary rows, so a
  * rule only ever affects the months after it was last generated, and editing a
- * generated entry never reaches the rule. Months are calendar months in UTC,
+ * generated entry never reaches the rule. Months are calendar months in the server's time zone,
  * like the group's recurring expenses.
  */
 
 type RuleRow = typeof budgetRules.$inferSelect;
 
-/** The current calendar month, in UTC like the group's recurring expenses. */
-const currentMonth = (now?: Temporal.Instant) => todayUtc(now).slice(0, 7);
+/** The current calendar month in the server's time zone (`TZ`), like the group's recurring expenses. */
+const currentMonth = (now?: Temporal.Instant) => todayLocal(now).slice(0, 7);
 
 /** Rows inserted per statement, to stay clear of SQLite's variable limit. */
 const INSERT_BATCH = 200;
