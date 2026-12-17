@@ -257,7 +257,13 @@ server and by the form):
 - The receiver is owed, and the amount is at most what they are owed: their net
   balance, or the suggested payment between the two if larger (`maxPaymentCents`).
 
-A payment can't be made to someone who is not owed anything. In the
+A payment can't be made to someone who is not owed anything. To
+hand over money that creates a debt, the modal has a second mode, **Lend**: a loan
+(`kind: "loan"` in `POST /settlements`, default `"payment"`) needs an explicit
+amount, skips both rules above and goes through the same allocation, so it becomes
+a debt from the borrower to the lender. It is stored as an ordinary settlement and
+shows in history as "X paid Y"; the same permission applies (the lender, the
+borrower, or a group creator/admin records it). In the
 modal, picking a suggested payment settles its whole debt (no amount is sent);
 "Another payment" opens the pair pickers and an amount field, and previews the
 real balances of payer and receiver (a payment moves exactly its amount from the

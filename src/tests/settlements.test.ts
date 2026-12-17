@@ -138,6 +138,16 @@ describe("payments of any amount", () => {
     expect(ledgerAfter(allocations)).toEqual([{ debtorId: "c", creditorId: "a", amount: 5 }]);
   });
 
+  it("records a loan between members with no debt as a debt the other way, in both modes", () => {
+    for (const simplify of [true, false]) {
+      const allocations = allocateAnyPayment([], "a", "b", 7, { simplify });
+      expect(allocations).toEqual([{ debtorId: "a", creditorId: "b", amount: 7 }]);
+      expect(buildPairwiseDebts([], allocations ?? [])).toEqual([
+        { debtorId: "b", creditorId: "a", amount: 7 },
+      ]);
+    }
+  });
+
   it("records a pair with no debt path as one direct allocation", () => {
     const allocations = allocateAnyPayment(chain, "c", "a", 3, { simplify: true });
     expect(allocations).toEqual([{ debtorId: "c", creditorId: "a", amount: 3 }]);

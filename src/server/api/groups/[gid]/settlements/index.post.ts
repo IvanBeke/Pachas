@@ -14,6 +14,10 @@ export default defineEventHandler(async (event) => {
   if (b.from === b.to) {
     throw createError({ statusCode: 400, message: "Pick two different people." });
   }
+  if (b.kind !== undefined && b.kind !== "payment" && b.kind !== "loan") {
+    throw createError({ statusCode: 400, message: "Kind must be payment or loan." });
+  }
+  const kind = b.kind ?? "payment";
   const requestedAmount = b.amount === undefined ? undefined : Number(b.amount);
   if (requestedAmount !== undefined && !Number.isFinite(requestedAmount)) {
     throw createError({ statusCode: 400, message: "Amount must be a finite number." });
@@ -28,6 +32,7 @@ export default defineEventHandler(async (event) => {
       from: b.from,
       to: b.to,
       amount: requestedAmount,
+      kind,
       note: String(b.note || "").slice(0, 140),
     },
     me.id,

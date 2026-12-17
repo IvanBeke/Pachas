@@ -41,8 +41,16 @@ export interface PaymentContext {
   isElevated: boolean;
 }
 
-/** Who can pay: people who owe money, and for a member only those they could receive from (or themselves). */
-export function payerOptions(ctx: PaymentContext): string[] {
+export type PaymentMode = "payment" | "loan";
+
+/**
+ * Who can pay (or lend): for a payment, people who owe money; for a loan, any
+ * member. A member only sees themselves, or people they could receive from.
+ */
+export function payerOptions(ctx: PaymentContext, mode: PaymentMode = "payment"): string[] {
+  if (mode === "loan") {
+    return ctx.memberIds.filter((id) => ctx.isElevated || id === ctx.meId);
+  }
   return ctx.memberIds.filter(
     (id) =>
       owesMoney(ctx.balances, ctx.transfers, id) &&
@@ -52,12 +60,19 @@ export function payerOptions(ctx: PaymentContext): string[] {
   );
 }
 
-/** Who `from` can pay: people who are owed, within what the person recording may do. */
-export function receiverOptions(ctx: PaymentContext, from: string): string[] {
+/**
+ * Who `from` can pay: people who are owed. Who `from` can lend to: any other
+ * member. Both within what the person recording may do.
+ */
+export function receiverOptions(
+  ctx: PaymentContext,
+  from: string,
+  mode: PaymentMode = "payment",
+): string[] {
   return ctx.memberIds.filter(
     (id) =>
       canRecordPayment(from, id, ctx.meId, ctx.isElevated) &&
-      maxPaymentCents(ctx.balances, ctx.transfers, from, id) > 0,
+      (mode === "loan" || maxPaymentCents(ctx.balances, ctx.transfers, from, id) > 0),
   );
 }
 

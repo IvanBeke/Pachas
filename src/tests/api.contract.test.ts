@@ -1109,6 +1109,32 @@ describe.skipIf(!reachable)("group role authorisation", () => {
       expect(rounded.json.amount).toBe(1.01);
     });
 
+    it("records a loan between members with no debt and reverts it when deleted", async () => {
+      const before = await balances();
+      const loan = await pay(memberCookie, { kind: "loan", from: memberId, to: candidateId, amount: 12.5 });
+      expect(loan.status, JSON.stringify(loan.json)).toBe(200);
+      expect(loan.json.amount).toBe(12.5);
+      const after = await balances();
+      expect(after(memberId) - before(memberId)).toBe(1250);
+      expect(after(candidateId) - before(candidateId)).toBe(-1250);
+
+      expect((await api(memberCookie, "DELETE", `/api/groups/${gid}/settlements/${String(loan.json.id)}`)).status)
+        .toBe(200);
+      const reverted = await balances();
+      expect(reverted(memberId)).toBe(before(memberId));
+      expect(reverted(candidateId)).toBe(before(candidateId));
+    });
+
+    it("validates loans: an amount, a kind and who may record them", async () => {
+      const body = { kind: "loan", from: memberId, to: candidateId };
+      expect((await pay(memberCookie, body)).status).toBe(400);
+      expect((await pay(memberCookie, { ...body, amount: 0 })).status).toBe(400);
+      expect((await pay(memberCookie, { ...body, kind: "gift", amount: 1 })).status).toBe(400);
+      // A member can't lend between two other people.
+      expect((await pay(memberCookie, { kind: "loan", from: adminId, to: candidateId, amount: 1 })).status).toBe(403);
+      expect((await pay(adminCookie, { kind: "loan", from: memberId, to: candidateId, amount: 1 })).status).toBe(200);
+    });
+
     it("settles the whole suggested debt when no amount is sent, and refuses a pair with no debt", async () => {
       const created = await api(creatorCookie, "POST", "/api/groups", {
         name: `__omitted_amount__${RUN}`,

@@ -31,7 +31,9 @@ behavior.
   the browser. A payment can't exceed what the receiver is owed
   (`maxPaymentCents`) and the payer must owe money (`owesMoney`), judged from the
   payer and receiver, not the person recording it, so recording one can't create a
-  debt for someone who is not owed anything.
+  debt for someone who is not owed anything. Only an explicit loan
+  (`kind: "loan"`, with an amount) skips those two checks, and the server decides
+  by `kind`, never by the browser's mode.
 - Group base currency is immutable once the group has expenses, budget entries or
   recurring rules (`holdsMoney` in `server/utils/groups.ts`).
 

@@ -845,9 +845,10 @@ export async function getSettlements(gid: string) {
 
 export async function createSettlement(
   gid: string,
-  payload: { from: string; to: string; amount?: number; note: string },
+  payload: { from: string; to: string; amount?: number; kind?: "payment" | "loan"; note: string },
   actorId: string,
 ): Promise<{ id: string; amount: number }> {
+  const isLoan = payload.kind === "loan";
   const sid = randomUUID();
   return writeTransaction(async (tx) => {
     const { row, group } = await authorizeWrite(tx, gid, actorId, null);
@@ -863,6 +864,9 @@ export async function createSettlement(
     // it can be any positive amount up to what the receiver is owed.
     let amountCents: number;
     if (payload.amount === undefined) {
+      if (isLoan) {
+        throw createError({ statusCode: 400, message: "A loan needs an amount." });
+      }
       const suggested = transfers.find(
         (transfer) => transfer.from === payload.from && transfer.to === payload.to,
       );
@@ -876,12 +880,15 @@ export async function createSettlement(
     if (amountCents <= 0) {
       throw createError({ statusCode: 400, message: "Amount must be greater than zero." });
     }
-    // Both limits depend only on the two people in the payment, never on who records it.
-    if (!owesMoney(ledger.balances, transfers, payload.from)) {
-      throw createError({ statusCode: 400, message: "The payer doesn't owe anything." });
-    }
-    if (amountCents > maxPaymentCents(ledger.balances, transfers, payload.from, payload.to)) {
-      throw createError({ statusCode: 400, message: "Amount is more than the receiver is owed." });
+    // A loan is not limited by balances: the allocation turns it into a debt the other way.
+    // A payment's limits depend only on the two people in it, never on who records it.
+    if (!isLoan) {
+      if (!owesMoney(ledger.balances, transfers, payload.from)) {
+        throw createError({ statusCode: 400, message: "The payer doesn't owe anything." });
+      }
+      if (amountCents > maxPaymentCents(ledger.balances, transfers, payload.from, payload.to)) {
+        throw createError({ statusCode: 400, message: "Amount is more than the receiver is owed." });
+      }
     }
     const amount = fromCents(amountCents);
     const allocations = allocateAnyPayment(ledger.debts, payload.from, payload.to, amount, {

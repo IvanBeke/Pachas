@@ -3,6 +3,7 @@ import { fmt, type Group, type Profile } from "~/utils/format";
 import { useProfiles } from "~/composables/useGroups";
 import type { Balance, SuggestedTransfer } from "~/composables/useGroupDetail";
 import {
+  type PaymentMode,
   balancesAfter,
   canRecordPayment,
   payerOptions,
@@ -39,6 +40,15 @@ const rows = computed(() =>
   visibleTransfers(props.transfers, props.me.id, isGroupElevated.value),
 );
 
+// A payment settles debts; a loan lends money to someone who may owe nothing.
+const mode = ref<PaymentMode>("payment");
+const isLoan = computed(() => mode.value === "loan");
+function setMode(next: PaymentMode) {
+  if (mode.value === next) return;
+  mode.value = next;
+  amount.value = "";
+}
+
 // The selected option is a suggested payment (its pair key) or "Another payment".
 const OTHER = "other";
 const selected = ref<string | null>(
@@ -71,8 +81,8 @@ const context = computed(() => ({
   meId: props.me.id,
   isElevated: isGroupElevated.value,
 }));
-const fromOptions = computed(() => payerOptions(context.value));
-const toOptions = computed(() => receiverOptions(context.value, from.value));
+const fromOptions = computed(() => payerOptions(context.value, mode.value));
+const toOptions = computed(() => receiverOptions(context.value, from.value, mode.value));
 // Keep each pick valid when the balances or the other pick change.
 watch(
   fromOptions,
@@ -91,7 +101,7 @@ watch(
 
 // A suggested payment settles its whole debt; "Another payment" has its own pair and amount.
 const pair = computed(() =>
-  selected.value === OTHER
+  isLoan.value || selected.value === OTHER
     ? { from: from.value, to: to.value }
     : current.value
       ? { from: current.value.from, to: current.value.to }
@@ -99,7 +109,7 @@ const pair = computed(() =>
 );
 const amountValue = computed(() => Number(amount.value));
 const maxCents = computed(() =>
-  pair.value
+  pair.value && !isLoan.value
     ? maxPaymentCents(props.balances, props.transfers, pair.value.from, pair.value.to)
     : 0,
 );
@@ -107,18 +117,20 @@ const amountValid = computed(
   () =>
     String(amount.value).trim() !== "" &&
     toCents(amountValue.value) > 0 &&
-    toCents(amountValue.value) <= maxCents.value,
+    (isLoan.value || toCents(amountValue.value) <= maxCents.value),
 );
+// "Another payment" and loans have their own pair and amount.
+const customPair = computed(() => isLoan.value || selected.value === OTHER);
 const canSubmit = computed(
   () =>
     !!pair.value?.from &&
     !!pair.value.to &&
-    (selected.value !== OTHER || amountValid.value) &&
+    (!customPair.value || amountValid.value) &&
     canRecordPayment(pair.value.from, pair.value.to, props.me.id, isGroupElevated.value),
 );
 // The payer's and receiver's real balances once this amount is recorded.
 const preview = computed(() =>
-  selected.value === OTHER && pair.value && amountValid.value
+  customPair.value && pair.value && amountValid.value
     ? balancesAfter(props.balances, pair.value.from, pair.value.to, amountValue.value)
     : [],
 );
@@ -132,7 +144,8 @@ async function submit() {
       body: {
         from: pair.value.from,
         to: pair.value.to,
-        ...(selected.value === OTHER ? { amount: amountValue.value } : {}),
+        ...(isLoan.value ? { kind: "loan" } : {}),
+        ...(customPair.value ? { amount: amountValue.value } : {}),
         note: note.value.trim(),
       },
     });
@@ -149,7 +162,28 @@ async function submit() {
       <div class="sheet">
         <button class="close-x" @click="emit('close')">✕</button>
         <h2>{{ t("settleModal.title") }}</h2>
-        <div v-if="!rows.length" class="empty" style="padding: 20px 10px">
+        <div class="segmented" style="margin-bottom: 12px" role="radiogroup" :aria-label="t('settleModal.mode')">
+          <button
+            type="button"
+            role="radio"
+            :class="{ active: !isLoan }"
+            :aria-checked="!isLoan"
+            @click="setMode('payment')"
+          >
+            {{ t("settleModal.modePay") }}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            :class="{ active: isLoan }"
+            :aria-checked="isLoan"
+            @click="setMode('loan')"
+          >
+            {{ t("settleModal.modeLend") }}
+          </button>
+        </div>
+        <div v-if="isLoan" class="settle-note">{{ t("settleModal.loanHint") }}</div>
+        <div v-else-if="!rows.length" class="empty" style="padding: 20px 10px">
           <span class="icon">✅</span>
           <p>{{ t(isGroupElevated ? "group.everyoneSettled" : "group.noDebtsToSettle") }}</p>
         </div>
@@ -188,11 +222,11 @@ async function submit() {
             </button>
           </div>
         </div>
-        <template v-if="selected">
-          <template v-if="selected === OTHER">
+        <template v-if="isLoan || selected">
+          <template v-if="customPair">
             <div class="row2">
               <div class="field">
-                <label for="settle-from">{{ t("settleModal.from") }}</label>
+                <label for="settle-from">{{ t(isLoan ? "settleModal.lender" : "settleModal.from") }}</label>
                 <select id="settle-from" v-model="from">
                   <option v-for="id in fromOptions" :key="id" :value="id">
                     {{ nameOf(id, me) }}
@@ -200,7 +234,7 @@ async function submit() {
                 </select>
               </div>
               <div class="field">
-                <label for="settle-to">{{ t("settleModal.to") }}</label>
+                <label for="settle-to">{{ t(isLoan ? "settleModal.borrower" : "settleModal.to") }}</label>
                 <select id="settle-to" v-model="to">
                   <option v-for="id in toOptions" :key="id" :value="id">
                     {{ nameOf(id, me) }}
@@ -221,10 +255,10 @@ async function submit() {
                 type="number"
                 step="0.01"
                 min="0"
-                :max="fromCents(maxCents)"
+                :max="isLoan ? undefined : fromCents(maxCents)"
                 inputmode="decimal"
               />
-              <p v-if="pair?.to" class="settle-note">
+              <p v-if="pair?.to && !isLoan" class="settle-note">
                 {{ t("settleModal.max", { amount: fmt(fromCents(maxCents), group.baseCurrency) }) }}
               </p>
               <div v-if="preview.length">
@@ -246,7 +280,7 @@ async function submit() {
           </div>
           <div class="modal-actions">
             <button class="btn btn-block btn-accent" :disabled="!canSubmit" @click="submit">
-              {{ t("settleModal.record") }}
+              {{ t(isLoan ? "settleModal.recordLoan" : "settleModal.record") }}
             </button>
           </div>
         </template>

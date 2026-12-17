@@ -84,6 +84,15 @@ describe("payer and receiver options", () => {
   it("offers a member who is not involved nothing", () => {
     expect(receiverOptions(ctx("carla", false), "ben")).toEqual([]);
   });
+
+  it("offers any member as lender or borrower for a loan, within what the person may record", () => {
+    expect(payerOptions(ctx("ana", true), "loan")).toEqual(["ana", "ben", "carla"]);
+    expect(receiverOptions(ctx("ana", true), "ana", "loan")).toEqual(["ben", "carla"]);
+    expect(payerOptions(ctx("carla", false), "loan")).toEqual(["carla"]);
+    expect(receiverOptions(ctx("carla", false), "carla", "loan")).toEqual(["ana", "ben"]);
+    expect(receiverOptions(ctx("carla", false), "ben", "loan")).toEqual(["carla"]);
+    expect(receiverOptions(ctx("carla", false), "ana", "loan")).toEqual(["carla"]);
+  });
 });
 
 describe("balancesAfter", () => {
