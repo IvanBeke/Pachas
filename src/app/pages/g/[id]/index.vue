@@ -214,6 +214,7 @@ onMounted(async () => {
               :confirm-delete="confirmDelete"
               @edit="openExpense"
               @delete="delExpense"
+              @delete-settlement="delSettlement"
             />
             <BalancesTab
               v-if="tab === 'balances'"

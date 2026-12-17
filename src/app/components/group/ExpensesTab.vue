@@ -12,7 +12,11 @@ const props = defineProps<{
   canManageAll: boolean;
   confirmDelete: string | null;
 }>();
-const emit = defineEmits<{ edit: [expense: Expense]; delete: [id: string] }>();
+const emit = defineEmits<{
+  edit: [expense: Expense];
+  delete: [id: string];
+  deleteSettlement: [id: string];
+}>();
 
 const { t } = useI18n();
 const { nameOf } = useProfiles();
@@ -24,7 +28,14 @@ const rows = computed(() => {
   return feed.map((item, i) => {
     const showDate = i === 0 || feed[i - 1]?.date !== item.date;
     if (item.kind === "settlement") {
-      return { kind: "settlement" as const, key: `s:${item.settlement.id}`, date: item.date, showDate, s: item.settlement };
+      return {
+        kind: "settlement" as const,
+        key: `s:${item.settlement.id}`,
+        date: item.date,
+        showDate,
+        s: item.settlement,
+        canManage: item.settlement.createdBy === props.me.id,
+      };
     }
     const e = item.expense;
     const net = round2((e.paidBy === props.me.id ? e.amountBase : 0) - (e.splits?.[props.me.id] ?? 0));
@@ -61,6 +72,14 @@ const rows = computed(() => {
           <template #amount>{{ fmt(row.s.amount, baseCurrency) }}</template>
         </i18n-t>
         <template v-if="row.s.note"> — {{ row.s.note }}</template>
+        <button
+          v-if="row.canManage"
+          class="expense-del"
+          style="margin-left: auto; padding: 0; line-height: inherit"
+          @click="emit('deleteSettlement', row.s.id)"
+        >
+          {{ confirmDelete === "s:" + row.s.id ? t("group.confirmDelete") : t("group.delete") }}
+        </button>
       </div>
       <div v-else class="expense-row">
         <div class="expense-cat">{{ iconOf(row.e.category) }}</div>
