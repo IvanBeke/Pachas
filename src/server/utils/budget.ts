@@ -139,6 +139,7 @@ async function updateEntry(
   gid: string,
   operation: Extract<BudgetBatchInput, { op: "update" }>,
   userId: string,
+  createdAt: number,
   at?: Temporal.Instant,
 ): Promise<void> {
   const [entry] = await tx
@@ -156,6 +157,7 @@ async function updateEntry(
     gid,
     { kind: entry.kind, category: entry.category, title: entry.title, amount: entry.amount, month: entry.month },
     userId,
+    createdAt,
     at,
   );
   await tx.update(budgetEntries).set({ ruleId }).where(eq(budgetEntries.id, entry.id));
@@ -192,6 +194,7 @@ export async function applyBudgetBatch(
                 month: input.month,
               },
               userId,
+              now + index,
               at,
             )
           : null;
@@ -210,7 +213,7 @@ export async function applyBudgetBatch(
         });
         created.push(id);
       } else if (operation.op === "update") {
-        await updateEntry(tx, gid, operation, userId, at);
+        await updateEntry(tx, gid, operation, userId, now + index, at);
       } else {
         const deleted = await tx
           .delete(budgetEntries)

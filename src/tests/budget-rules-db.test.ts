@@ -323,6 +323,17 @@ describe("managing rules", () => {
     expect(await rules.listBudgetRules(await newGroup())).toEqual([]);
   });
 
+  it("lists rules made in one batch in the batch's order", async () => {
+    const gid = await newGroup();
+    const titles = Array.from({ length: 10 }, (_, i) => `Rule ${i}`);
+    const [id] = await run(gid, [{ op: "create", kind: "income", month: "2026-12", amount: 1, title: titles[9] }]);
+    await run(gid, [
+      ...titles.slice(0, 9).map((title) => ({ op: "create", kind: "income", month: "2026-12", amount: 1, title, recurring: true })),
+      { op: "update", id, amount: 1, recurring: true },
+    ]);
+    expect((await rules.listBudgetRules(gid)).map((r) => r.title)).toEqual(titles);
+  });
+
   it("only reaches rules of its own group, for members", async () => {
     const gid = await newGroup();
     const other = await newGroup();

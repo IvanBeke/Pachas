@@ -89,6 +89,7 @@ export async function startRule(
     month: string;
   },
   userId: string,
+  createdAt: number,
   now?: Temporal.Instant,
 ): Promise<string> {
   const rule: RuleRow = {
@@ -101,7 +102,7 @@ export async function startRule(
     startMonth: values.month,
     generatedThrough: values.month,
     createdBy: userId,
-    createdAt: nowMs(),
+    createdAt,
   };
   await tx.insert(budgetRules).values(rule);
   await generateDue(tx, rule, currentMonth(now));
