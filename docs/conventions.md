@@ -116,8 +116,9 @@ behavior.
   globally; only failures count. Registration and user search are rate limited.
   `X-Forwarded-For` is ignored unless `TRUST_PROXY` is set.
 - Session cookies contain random tokens; SQLite stores only their keyed
-  digests. Sessions last 30 days; expired rows are purged hourly. Changing a
-  password ends every other session and rotates the current one.
+  digests. Sessions expire after 30 days of inactivity: every authenticated
+  request renews both the row and the cookie. Expired rows are purged hourly.
+  Changing a password ends every other session and rotates the current one.
 - State-changing API requests must be same-origin and JSON (multipart for
   imports), and are size-limited (`src/server/middleware/request-guard.ts`).
 

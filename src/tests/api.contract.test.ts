@@ -347,6 +347,19 @@ describe.skipIf(!reachable)("expense deletion authorisation", () => {
     expect(replay.status).toBe(401);
   });
 
+  it("renews the session cookie on authenticated requests only", async () => {
+    const me = await fetch(`${BASE}/api/me`, { headers: { cookie: ownerCookie } });
+    const renewed = me.headers.get("set-cookie") ?? "";
+    expect(renewed.split(";")[0]).toBe(ownerCookie);
+    expect(renewed).toContain("Max-Age=2592000");
+
+    const anon = await fetch(`${BASE}/api/me`, {
+      headers: { cookie: `pachas.sid=${"0".repeat(64)}` },
+    });
+    expect(anon.status).toBe(401);
+    expect(anon.headers.get("set-cookie")).toBeNull();
+  });
+
   it("treats a malformed percent-encoded cookie as absent, not a crash", async () => {
     for (const bad of ["%", "%zz", "abc%"]) {
       const r = await api(`pachas.sid=${bad}`, "GET", "/api/me");
@@ -1403,7 +1416,8 @@ describe.skipIf(!reachable)("session lifecycle", () => {
       changed.headers
         .getSetCookie()
         .map((c) => c.split(";")[0] ?? "")
-        .find((c) => !c.endsWith("=")) ?? "";
+        // Browsers apply these in order, so the last one wins.
+        .findLast((c) => !c.endsWith("=")) ?? "";
     expect(rotated).not.toBe(first.cookie);
     expect((await api(second.cookie, "GET", "/api/me")).status).toBe(401);
     expect((await api(first.cookie, "GET", "/api/me")).status).toBe(401);

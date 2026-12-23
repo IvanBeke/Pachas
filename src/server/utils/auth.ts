@@ -168,6 +168,11 @@ export async function createSession(
     userId,
     expiresAt,
   });
+  writeSessionCookie(event, token);
+  return digest;
+}
+
+function writeSessionCookie(event: H3Event, token: string): void {
   writeCookie(event, sessionCookieName(), token, {
     httpOnly: true,
     secure: cookieSecure(),
@@ -175,7 +180,6 @@ export async function createSession(
     path: "/",
     maxAge: THIRTY_DAYS_MS / 1000,
   });
-  return digest;
 }
 
 /** Ends every session for `userId` except the one whose digest is `keep`. */
@@ -210,28 +214,40 @@ export async function destroySession(event: H3Event): Promise<void> {
   for (const name of names) removeCookie(event, name, { path: "/" });
 }
 
+/** Resolves the signed-in user and slides the session's expiry forward. */
 export async function getSessionUser(event: H3Event): Promise<DbUser | null> {
   const names = cookieSecure()
     ? [sessionCookieName(), SESSION_COOKIE_BASE]
     : [SESSION_COOKIE_BASE];
   let token: string | undefined;
+  let cookieName: string | undefined;
   for (const name of names) {
     token = readCookie(event, name);
+    cookieName = name;
     if (token) break;
   }
   if (!token) return null;
+  const digest = sessionDigest(token);
   const rows = await db
     .select({ user: users })
     .from(appSessions)
     .innerJoin(users, eq(users.id, appSessions.userId))
     .where(
       and(
-        eq(appSessions.token, sessionDigest(token)),
+        eq(appSessions.token, digest),
         gt(appSessions.expiresAt, nowMs()),
       ),
     )
     .limit(1);
-  return rows[0]?.user || null;
+  const user = rows[0]?.user;
+  if (!user) return null;
+  await db
+    .update(appSessions)
+    .set({ expiresAt: nowMs() + THIRTY_DAYS_MS })
+    .where(eq(appSessions.token, digest));
+  // Never promote the unprefixed fallback cookie to the `__Host-` name.
+  if (cookieName === sessionCookieName()) writeSessionCookie(event, token);
+  return user;
 }
 
 export async function requireUser(event: H3Event): Promise<DbUser> {
