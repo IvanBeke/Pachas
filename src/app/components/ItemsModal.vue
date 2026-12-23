@@ -92,8 +92,21 @@ function removeItem(index: number) {
   rows.value.splice(index, 1);
 }
 
+watch(
+  () => {
+    const last = rows.value.at(-1);
+    return !!last && !!last.name.trim() && priceOf(last) > 0;
+  },
+  (filled) => {
+    if (filled) addItem();
+  },
+  { immediate: true },
+);
+
+const isBlank = (it: DraftItem): boolean => !it.name.trim() && !priceOf(it);
+
 function done() {
-  const list = enabledRows.value;
+  const list = enabledRows.value.filter((it) => !isBlank(it));
   if (!list.length) {
     emit("error", t("itemsModal.errorItem"));
     return;
